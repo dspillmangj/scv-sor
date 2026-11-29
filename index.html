@@ -8,6 +8,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
+      darkMode: 'class',
       theme: {
         extend: {
           colors: {
@@ -23,6 +24,8 @@
       }
     }
   </script>
+  <link rel="stylesheet" href="suite_theme.css">
+  <script src="suite_theme.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap');
 
@@ -30,12 +33,6 @@
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       font-size: 13px;
       line-height: 1.45;
-      background-color: #f1f5f9;
-      color: #0f172a;
-    }
-
-    .font-mono {
-      font-family: 'JetBrains Mono', monospace;
     }
   </style>
 </head>
@@ -43,43 +40,46 @@
 <body class="min-h-screen flex flex-col antialiased bg-slate-100 text-slate-900">
 
   <!-- GLOBAL SUITE NAV BAR -->
-  <nav class="bg-slate-950 text-white border-b border-slate-800 text-xs select-none sticky top-0 z-50 shadow-md">
-    <div class="max-w-[1920px] mx-auto px-4 flex items-center justify-between h-11">
-      <div class="flex items-center gap-6">
-        <a href="index.html" class="flex items-center gap-2.5 font-bold tracking-tight text-white hover:text-blue-400 transition-colors">
-          <span class="w-6 h-6 rounded-md bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-[11px] font-black shadow-sm">
-            
+  <nav class="nav-bar-gradient text-white border-b border-slate-800/90 text-xs select-none sticky top-0 z-50 shadow-lg">
+    <div class="max-w-[1920px] mx-auto px-3 sm:px-4 flex items-center justify-between gap-3 h-11">
+      <div class="flex items-center gap-3 sm:gap-5 min-w-0 flex-1">
+        <a href="index.html" class="flex items-center gap-2 font-bold tracking-tight text-white hover:text-blue-400 transition-colors shrink-0">
+          <span class="w-6 h-6 rounded-md bg-gradient-to-br from-blue-500 via-indigo-500 to-cyan-500 flex items-center justify-center text-[11px] font-black shadow-md ring-1 ring-white/20">
+            <svg class="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+            </svg>
           </span>
-          <span class="text-sm font-extrabold tracking-wide">SecOps Portal</span>
+          <span class="text-sm font-extrabold tracking-wide bg-gradient-to-r from-white to-slate-300 bg-clip-text text-transparent whitespace-nowrap">SecOps Portal</span>
         </a>
-        <div class="hidden sm:flex items-center gap-1 text-slate-300">
-          <a href="index.html" class="px-2.5 py-1 rounded bg-slate-800 text-white font-semibold flex items-center gap-1.5 transition">
-            <svg class="w-3.5 h-3.5 text-blue-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+        <div class="flex items-center gap-1 text-slate-300 overflow-x-auto no-scrollbar min-w-0 py-1">
+          <a href="index.html" class="px-2.5 py-1 rounded-md bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold flex items-center gap-1.5 transition shadow-sm ring-1 ring-blue-400/30 whitespace-nowrap shrink-0">
+            <svg class="w-3.5 h-3.5 text-blue-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
             Hub
           </a>
-          <a href="open_shift_filter.html" class="px-2.5 py-1 rounded hover:bg-slate-800/70 hover:text-white transition flex items-center gap-1.5">
-            <span class="w-2 h-2 rounded-full bg-blue-500"></span>
+          <a href="open_shift_filter.html" class="px-2.5 py-1 rounded-md hover:bg-white/10 hover:text-white transition flex items-center gap-1.5 whitespace-nowrap shrink-0">
+            <span class="w-2 h-2 rounded-full bg-blue-400"></span>
             Open Shift Filter
           </a>
-          <a href="ppa_shift_filler.html" class="px-2.5 py-1 rounded hover:bg-slate-800/70 hover:text-white transition flex items-center gap-1.5">
-            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-            PPA Shift Filler
+          <a href="ppa_shift_filler.html" class="px-2.5 py-1 rounded-md hover:bg-white/10 hover:text-white transition flex items-center gap-1.5 whitespace-nowrap shrink-0">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            Shift Filler
           </a>
-          <a href="proto_auditor.html" class="px-2.5 py-1 rounded hover:bg-slate-800/70 hover:text-white transition flex items-center gap-1.5">
-            <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+          <a href="proto_auditor.html" class="px-2.5 py-1 rounded-md hover:bg-white/10 hover:text-white transition flex items-center gap-1.5 whitespace-nowrap shrink-0">
+            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
             Break Relief Auditor
           </a>
         </div>
       </div>
-      <div class="flex items-center gap-3">
-        <span class="text-[11px] font-medium text-slate-400 hidden md:inline">Operations & Rostering Suite</span>
-        <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/10 text-blue-400 border border-blue-500/20">v2.4</span>
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+        <span class="text-[11px] font-medium text-slate-400 hidden xl:inline">Operations &amp; Rostering Suite</span>
+        <button id="btnThemeToggle" onclick="toggleSuiteTheme()" class="glass-action-btn px-2.5 py-1 rounded-md text-[11px] font-semibold text-slate-200 flex items-center gap-1.5" title="Toggle Dark / Light Mode"></button>
+        <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-500/15 text-blue-300 border border-blue-400/25 font-mono">v2.4</span>
       </div>
     </div>
   </nav>
 
   <!-- HERO SECTION -->
-  <header class="bg-gradient-to-b from-slate-900 to-slate-950 text-white border-b border-slate-800 py-10 px-4 sm:px-6 shadow-inner">
+  <header class="app-header-gradient text-white border-b border-slate-800/90 py-10 px-4 sm:px-6 shadow-inner">
     <div class="max-w-5xl mx-auto text-center space-y-3">
       <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 text-blue-300 text-xs font-semibold border border-blue-500/20 mb-1">
         <span class="w-2 h-2 rounded-full bg-blue-400 animate-pulse"></span> Security Operations & Shift Management Suite
@@ -121,7 +121,7 @@
             <div>&bull; One-click clean CSV export</div>
           </div>
 
-          <a href="open_shift_filter.html" class="inline-flex items-center justify-center gap-2 w-full px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs transition shadow-sm hover:shadow">
+          <a href="open_shift_filter.html" class="cta-gradient-primary inline-flex items-center justify-center gap-2 w-full px-4 py-2.5 rounded-xl text-white font-semibold text-xs">
             <span>Launch Filter Tool</span>
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
           </a>
@@ -152,7 +152,7 @@
             <div>&bull; Smart auto-filler & manual linker</div>
           </div>
 
-          <a href="ppa_shift_filler.html" class="inline-flex items-center justify-center gap-2 w-full px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition shadow-sm hover:shadow">
+          <a href="ppa_shift_filler.html" class="cta-gradient-emerald inline-flex items-center justify-center gap-2 w-full px-4 py-2.5 rounded-xl text-white font-semibold text-xs">
             <span>Launch Shift Linker</span>
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
           </a>
@@ -183,7 +183,7 @@
             <div>&bull; Targeted CSV post exports</div>
           </div>
 
-          <a href="proto_auditor.html" class="inline-flex items-center justify-center gap-2 w-full px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs transition shadow-sm hover:shadow">
+          <a href="proto_auditor.html" class="cta-gradient-amber inline-flex items-center justify-center gap-2 w-full px-4 py-2.5 rounded-xl text-white font-semibold text-xs">
             <span>Launch Auditor Tool</span>
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
           </a>

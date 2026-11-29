@@ -8,6 +8,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
+      darkMode: 'class',
       theme: {
         extend: {
           colors: {
@@ -20,6 +21,8 @@
       }
     }
   </script>
+  <link rel="stylesheet" href="suite_theme.css">
+  <script src="suite_theme.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap');
 
@@ -27,31 +30,6 @@
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       font-size: 13px;
       line-height: 1.4;
-      background-color: #e2e8f0;
-      /* High contrast background */
-    }
-
-    .font-mono {
-      font-family: 'JetBrains Mono', monospace;
-    }
-
-    /* Compact desktop scrollbars */
-    ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
-    }
-
-    ::-webkit-scrollbar-track {
-      background: #e2e8f0;
-    }
-
-    ::-webkit-scrollbar-thumb {
-      background: #94a3b8;
-      border-radius: 4px;
-    }
-
-    ::-webkit-scrollbar-thumb:hover {
-      background: #64748b;
     }
 
     html {
@@ -69,20 +47,22 @@
 <body class="text-slate-950 min-h-screen flex flex-col antialiased">
 
   <!-- GLOBAL SUITE NAV BAR -->
-  <nav class="bg-slate-950 text-white border-b border-slate-800 text-xs select-none sticky top-0 z-50 shadow-md">
-    <div class="max-w-[1920px] mx-auto px-4 flex items-center justify-between h-11">
-      <div class="flex items-center gap-6">
+  <nav class="nav-bar-gradient text-white border-b border-slate-800/90 text-xs select-none sticky top-0 z-50 shadow-lg">
+    <div class="max-w-[1920px] mx-auto px-3 sm:px-4 flex items-center justify-between gap-3 h-11">
+      <div class="flex items-center gap-3 sm:gap-5 min-w-0 flex-1">
         <a href="index.html"
-          class="flex items-center gap-2.5 font-bold tracking-tight text-white hover:text-blue-400 transition-colors">
+          class="flex items-center gap-2 font-bold tracking-tight text-white hover:text-blue-400 transition-colors shrink-0">
           <span
-            class="w-6 h-6 rounded-md bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-[11px] font-black shadow-sm">
-            
+            class="w-6 h-6 rounded-md bg-gradient-to-br from-blue-500 via-indigo-500 to-cyan-500 flex items-center justify-center text-[11px] font-black shadow-md ring-1 ring-white/20">
+            <svg class="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+            </svg>
           </span>
-          <span class="text-sm font-extrabold tracking-wide">SecOps Portal</span>
+          <span class="text-sm font-extrabold tracking-wide bg-gradient-to-r from-white to-slate-300 bg-clip-text text-transparent whitespace-nowrap">SecOps Portal</span>
         </a>
-        <div class="hidden sm:flex items-center gap-1 text-slate-300">
+        <div class="flex items-center gap-1 text-slate-300 overflow-x-auto no-scrollbar min-w-0 py-1">
           <a href="index.html"
-            class="px-2.5 py-1 rounded hover:bg-slate-800/70 hover:text-white transition flex items-center gap-1.5">
+            class="px-2.5 py-1 rounded-md hover:bg-white/10 hover:text-white transition flex items-center gap-1.5 whitespace-nowrap shrink-0">
             <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2"
               viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round"
@@ -91,32 +71,33 @@
             Hub
           </a>
           <a href="open_shift_filter.html"
-            class="px-2.5 py-1 rounded hover:bg-slate-800/70 hover:text-white transition flex items-center gap-1.5">
-            <span class="w-2 h-2 rounded-full bg-blue-500"></span>
+            class="px-2.5 py-1 rounded-md hover:bg-white/10 hover:text-white transition flex items-center gap-1.5 whitespace-nowrap shrink-0">
+            <span class="w-2 h-2 rounded-full bg-blue-400"></span>
             Open Shift Filter
           </a>
           <a href="ppa_shift_filler.html"
-            class="px-2.5 py-1 rounded hover:bg-slate-800/70 hover:text-white transition flex items-center gap-1.5">
-            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-            PPA Shift Filler
+            class="px-2.5 py-1 rounded-md hover:bg-white/10 hover:text-white transition flex items-center gap-1.5 whitespace-nowrap shrink-0">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            Shift Filler
           </a>
           <a href="proto_auditor.html"
-            class="px-2.5 py-1 rounded bg-amber-600 text-white font-semibold flex items-center gap-1.5 transition shadow-sm">
-            <span class="w-2 h-2 rounded-full bg-amber-200"></span>
+            class="px-2.5 py-1 rounded-md bg-gradient-to-r from-amber-600 to-orange-600 text-white font-semibold flex items-center gap-1.5 transition shadow-sm ring-1 ring-amber-400/30 whitespace-nowrap shrink-0">
+            <span class="w-2 h-2 rounded-full bg-amber-200 animate-pulse"></span>
             Break Relief Auditor
           </a>
         </div>
       </div>
-      <div class="flex items-center gap-3">
-        <span class="text-[11px] font-medium text-slate-400 hidden md:inline">Operations &amp; Rostering Suite</span>
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+        <span class="text-[11px] font-medium text-slate-400 hidden xl:inline">Operations &amp; Rostering Suite</span>
+        <button id="btnThemeToggle" onclick="toggleSuiteTheme()" class="glass-action-btn px-2.5 py-1 rounded-md text-[11px] font-semibold text-slate-200 flex items-center gap-1.5" title="Toggle Dark / Light Mode"></button>
         <span
-          class="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/10 text-blue-400 border border-blue-500/20">v2.4</span>
+          class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-500/15 text-blue-300 border border-blue-400/25 font-mono">v2.4</span>
       </div>
     </div>
   </nav>
 
   <!-- Desktop App Top Bar -->
-  <header class="bg-slate-900 text-white border-b-2 border-slate-950 px-4 py-2.5 sticky top-11 z-30 shadow-md">
+  <header class="app-header-gradient text-white border-b border-slate-800/90 px-4 py-2.5 xl:sticky xl:top-11 z-30 shadow-lg">
     <div class="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
 
       <!-- Brand & Title -->
@@ -282,7 +263,8 @@
           <button type="button" id="btnToggleSideNavFromRibbon" onclick="toggleDateDrawer()"
             class="hidden inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs transition select-none cursor-pointer"
             title="Toggle Date Navigator (Alt+D)">
-            <span>📅 Dates</span>
+            <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+            <span>Dates</span>
             <span id="ribbonDateCountBadge"
               class="px-1.5 py-0.2 rounded bg-slate-800 text-amber-300 text-[10px] font-mono font-bold">0</span>
           </button>
@@ -352,8 +334,8 @@
           class="px-4 py-3 bg-slate-900 text-white border-b-2 border-slate-950 flex items-center justify-between shrink-0">
           <div class="flex items-center gap-2">
             <div
-              class="w-7 h-7 rounded-lg bg-blue-600 flex items-center justify-center font-black text-xs text-white shadow-sm">
-              📅
+              class="w-7 h-7 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center font-black text-xs text-white shadow-sm">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
             </div>
             <div>
               <div class="font-extrabold text-xs tracking-tight text-white flex items-center gap-2">
@@ -369,14 +351,14 @@
             <button type="button" id="btnPinDateDrawer" onclick="togglePinDateDrawer()"
               class="px-2 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-semibold border border-slate-700 flex items-center gap-1 transition cursor-pointer"
               title="Pin drawer open (wide screen)">
-              <span id="pinIcon">📍</span>
+              <span id="pinIcon" class="inline-flex items-center"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/></svg></span>
               <span id="pinText" class="text-[10px] hidden sm:inline">Pin</span>
             </button>
             <!-- Close button -->
             <button type="button" onclick="closeDateDrawer()"
               class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-rose-900/60 hover:text-rose-200 text-slate-400 flex items-center justify-center font-bold text-sm transition cursor-pointer"
               title="Close (Esc)">
-              ✕
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
           </div>
         </div>
@@ -2236,7 +2218,7 @@
       const workspace = document.getElementById('activeWorkspace');
 
       if (isDateDrawerPinned) {
-        if (pinIcon) pinIcon.textContent = '📌';
+        if (pinIcon) pinIcon.innerHTML = '<svg class="w-3.5 h-3.5 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/></svg>';
         if (pinText) pinText.textContent = 'Pinned';
         if (btnPin) {
           btnPin.className = 'px-2 py-1 rounded-md bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-bold border border-blue-400 flex items-center gap-1 transition cursor-pointer shadow-xs';
@@ -2245,7 +2227,7 @@
           workspace.classList.add('workspace-docked-rail');
         }
       } else {
-        if (pinIcon) pinIcon.textContent = '📍';
+        if (pinIcon) pinIcon.innerHTML = '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/></svg>';
         if (pinText) pinText.textContent = 'Pin';
         if (btnPin) {
           btnPin.className = 'px-2 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-semibold border border-slate-700 flex items-center gap-1 transition cursor-pointer';
