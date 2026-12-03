@@ -3426,10 +3426,24 @@
 
     function normDate(dStr) {
       if (!dStr) return '';
-      const clean = String(dStr).trim();
+      let clean = String(dStr).trim();
+      if (!clean) return '';
+      // Strip trailing time component if present (e.g. "11/13/2026 00:00:00" or "2026-11-13T00:00:00")
+      clean = clean.split(/[\sT]/)[0];
       const parts = clean.split(/[-/]/);
       if (parts.length === 3) {
-        return parseInt(parts[0], 10) + '/' + parseInt(parts[1], 10) + '/' + parts[2];
+        const p0 = parseInt(parts[0], 10);
+        const p1 = parseInt(parts[1], 10);
+        const p2 = parseInt(parts[2], 10);
+        if (!isNaN(p0) && !isNaN(p1) && !isNaN(p2)) {
+          // Handle YYYY-MM-DD / YYYY/MM/DD
+          if (parts[0].length === 4) {
+            return `${p1}/${p2}/${p0}`;
+          }
+          // Expand 2-digit year (e.g. 26 -> 2026)
+          const year = (parts[2].length === 2) ? (2000 + p2) : p2;
+          return `${p0}/${p1}/${year}`;
+        }
       }
       return clean;
     }
@@ -4174,7 +4188,7 @@
         return 'emp';
       }
       // WW has Acting Supervisor, Logistics Hybrid, Day 1, Preferred 1st Choice, Hired AV, or EID in first few lines
-      for (let i = 0; i < Math.min(5, lines.length); i++) {
+      for (let i = 0; i < Math.min(20, lines.length); i++) {
         const l = lines[i];
         if (l.includes('Acting Supervisor') || l.includes('Logistics Hybrid') || l.includes('Day 1') || 
             l.includes('Preferred 1st Choice') || l.includes('Hired AV') || l.includes('EID') || l.includes('Scheduled in WT')) {
@@ -4299,6 +4313,7 @@
     }
 
     function removeWWFile(wwId) {
+      state.fileParseErrors = [];
       state.wwFiles = (state.wwFiles || []).filter(w => w.id !== wwId);
       rebuildMergedWorkingWeeks();
       refreshAfterFileLoad();
@@ -4306,6 +4321,7 @@
     }
 
     function clearWWFiles() {
+      state.fileParseErrors = [];
       state.wwFiles = [];
       rebuildMergedWorkingWeeks();
       refreshAfterFileLoad();
@@ -4473,9 +4489,9 @@
       const errors = [...(state.fileParseErrors || [])];
       const warnings = [];
 
-      const ppaLoaded = state.shifts && state.shifts.length > 0;
-      const empLoaded = state.filesStatus.emp && state.filesStatus.emp.loaded;
-      const wwLoaded = state.wwFiles && state.wwFiles.length > 0;
+      const ppaLoaded = Boolean((state.filesStatus.ppa && state.filesStatus.ppa.loaded) || (state.shifts && state.shifts.length > 0));
+      const empLoaded = Boolean(state.filesStatus.emp && state.filesStatus.emp.loaded);
+      const wwLoaded = Boolean(state.wwFiles && state.wwFiles.length > 0);
 
       // Dates present in WW files
       const wwDatesSet = new Set();
@@ -4499,14 +4515,6 @@
         errors.push(`EMP.csv had ${state.empRawRowCount} shift rows, but 0 matched any specialist in Working Weeks. Verify the correct EMP.csv was uploaded.`);
       }
 
-      if (wwLoaded && empLoaded) {
-        // Core safety check: every day in WW must have at least 1 shift in EMP for a WW employee
-        const wwMissingEmp = wwDates.filter(dt => !empCoveredDates.has(dt));
-        if (wwMissingEmp.length > 0) {
-          warnings.push(`EMP.csv Coverage Gap: No shifts found in EMP.csv for any Working Weeks specialist on ${wwMissingEmp.join(', ')}. Scheduling on these days risks <8h turnarounds or double-bookings.`);
-        }
-      }
-
       if (ppaLoaded && ppaDates.length > 0) {
         if (!wwLoaded) {
           warnings.push(`Working Weeks (WW) CSV not loaded for scheduling days (${ppaDates[0]} – ${ppaDates[ppaDates.length - 1]}). Availability, TOR, LOA, and dedications cannot be checked.`);
@@ -4524,6 +4532,12 @@
           if (ppaMissingEMP.length > 0) {
             warnings.push(`Missing EMP.csv shifts for scheduling day(s): ${ppaMissingEMP.join(', ')}. Upload EMP.csv covering all scheduling days to prevent double-booking or <8h turnarounds.`);
           }
+        }
+      } else if (wwLoaded && empLoaded) {
+        // When PPA has not been loaded yet (or has 0 fillable shifts), check WW dates against EMP
+        const wwMissingEmp = wwDates.filter(dt => !empCoveredDates.has(dt));
+        if (wwMissingEmp.length > 0) {
+          warnings.push(`EMP.csv Coverage Gap: No shifts found in EMP.csv for any Working Weeks specialist on ${wwMissingEmp.join(', ')}. Scheduling on these days risks <8h turnarounds or double-bookings.`);
         }
       } else if (wwLoaded && !empLoaded) {
         warnings.push(`EMP.csv Master Schedule not loaded. Specialists working outside contracts cannot be checked for conflicts until EMP.csv is uploaded.`);
@@ -4547,9 +4561,12 @@
         } else if (ppaLoaded && empLoaded && wwLoaded) {
           modalBox.classList.remove('hidden');
           modalBox.className = 'rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-xs text-emerald-900 flex items-center gap-2';
+          const coverageText = ppaDates.length > 0
+            ? `All files validated: WW (${state.wwFiles.length} week${state.wwFiles.length > 1 ? 's' : ''}) and EMP.csv cover all ${ppaDates.length} scheduling day(s) (${ppaDates[0]} – ${ppaDates[ppaDates.length - 1]}).`
+            : `All files validated: PPA.csv (0 fillable open shifts), WW (${state.wwFiles.length} week${state.wwFiles.length > 1 ? 's' : ''}), and EMP.csv loaded.`;
           modalBox.innerHTML = `
             <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-            <span class="font-semibold">All files validated: WW (${state.wwFiles.length} week${state.wwFiles.length > 1 ? 's' : ''}) and EMP.csv cover all ${ppaDates.length} scheduling day(s) (${ppaDates[0]} – ${ppaDates[ppaDates.length - 1]}).</span>
+            <span class="font-semibold">${escapeHtml(coverageText)}</span>
           `;
         } else {
           modalBox.classList.add('hidden');
@@ -4587,6 +4604,7 @@
       }
 
       try {
+        state.fileParseErrors = [];
         showToast('Auto-loading workspace CSV files (PPA, EMP, Working Weeks, SEN)...');
         let ppaLoaded = false;
         let empLoaded = false;
@@ -4676,6 +4694,7 @@
       state.lastDateOfWeek = '';
       state.rawPPA = '';
       state.rawEMP = '';
+      state.empRawFiles = [];
       state.rawWW = '';
       state.rawSEN = '';
       state.senData = null;
@@ -4832,7 +4851,7 @@
       dateCols.forEach(col => {
         if (lines[1] && col < lines[1].length) {
           const txt = lines[1][col];
-          const m = txt.match(/(\d+\/\d+\/\d+)/);
+          const m = txt.match(/(\d+[-/]\d+[-/]\d+)/);
           if (m) {
             parsedDates.push(normDate(m[1]));
           }
