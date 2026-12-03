@@ -1103,6 +1103,49 @@
             </div>
           </div>
 
+          <!-- Approved OT Time Frames (Shift Start Time) -->
+          <div class="bg-white/95 p-2.5 rounded-lg border border-amber-200 mt-2.5 flex flex-col gap-1.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="text-[10.5px] font-bold text-amber-900 uppercase tracking-wider">Approved OT Time Frames (Shift Start Time):</span>
+              <div class="flex items-center gap-1.5 text-[10px]">
+                <button type="button" onclick="setOfficerOTPeriodsSelection(true)" class="px-1.5 py-0.5 rounded bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-bold">All</button>
+                <button type="button" onclick="setOfficerOTPeriodsSelection(false)" class="px-1.5 py-0.5 rounded bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 font-bold">None</button>
+              </div>
+            </div>
+            <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+              <label class="text-center py-1 px-1 rounded border border-slate-200 cursor-pointer text-[10.5px] font-semibold hover:bg-slate-50 transition-all has-[:checked]:border-amber-500 has-[:checked]:bg-amber-100 has-[:checked]:text-amber-950 has-[:checked]:font-bold flex flex-col items-center">
+                <input type="checkbox" name="chkOfficerOTPeriod" value="day1" checked class="hidden">
+                <span>Day 1</span>
+                <span class="text-[9px] text-slate-500 font-mono font-normal">0400-0800</span>
+              </label>
+              <label class="text-center py-1 px-1 rounded border border-slate-200 cursor-pointer text-[10.5px] font-semibold hover:bg-slate-50 transition-all has-[:checked]:border-amber-500 has-[:checked]:bg-amber-100 has-[:checked]:text-amber-950 has-[:checked]:font-bold flex flex-col items-center">
+                <input type="checkbox" name="chkOfficerOTPeriod" value="day2" checked class="hidden">
+                <span>Day 2</span>
+                <span class="text-[9px] text-slate-500 font-mono font-normal">0800-1200</span>
+              </label>
+              <label class="text-center py-1 px-1 rounded border border-slate-200 cursor-pointer text-[10.5px] font-semibold hover:bg-slate-50 transition-all has-[:checked]:border-amber-500 has-[:checked]:bg-amber-100 has-[:checked]:text-amber-950 has-[:checked]:font-bold flex flex-col items-center">
+                <input type="checkbox" name="chkOfficerOTPeriod" value="swing1" checked class="hidden">
+                <span>Swing 1</span>
+                <span class="text-[9px] text-slate-500 font-mono font-normal">1200-1600</span>
+              </label>
+              <label class="text-center py-1 px-1 rounded border border-slate-200 cursor-pointer text-[10.5px] font-semibold hover:bg-slate-50 transition-all has-[:checked]:border-amber-500 has-[:checked]:bg-amber-100 has-[:checked]:text-amber-950 has-[:checked]:font-bold flex flex-col items-center">
+                <input type="checkbox" name="chkOfficerOTPeriod" value="swing2" checked class="hidden">
+                <span>Swing 2</span>
+                <span class="text-[9px] text-slate-500 font-mono font-normal">1600-2000</span>
+              </label>
+              <label class="text-center py-1 px-1 rounded border border-slate-200 cursor-pointer text-[10.5px] font-semibold hover:bg-slate-50 transition-all has-[:checked]:border-amber-500 has-[:checked]:bg-amber-100 has-[:checked]:text-amber-950 has-[:checked]:font-bold flex flex-col items-center">
+                <input type="checkbox" name="chkOfficerOTPeriod" value="grave1" checked class="hidden">
+                <span>Grave 1</span>
+                <span class="text-[9px] text-slate-500 font-mono font-normal">2000-0000</span>
+              </label>
+              <label class="text-center py-1 px-1 rounded border border-slate-200 cursor-pointer text-[10.5px] font-semibold hover:bg-slate-50 transition-all has-[:checked]:border-amber-500 has-[:checked]:bg-amber-100 has-[:checked]:text-amber-950 has-[:checked]:font-bold flex flex-col items-center">
+                <input type="checkbox" name="chkOfficerOTPeriod" value="grave2" checked class="hidden">
+                <span>Grave 2</span>
+                <span class="text-[9px] text-slate-500 font-mono font-normal">0000-0400</span>
+              </label>
+            </div>
+          </div>
+
           <div class="flex items-center justify-between gap-2 mt-2.5 pt-2 border-t border-amber-200 text-xs flex-wrap">
             <div class="flex items-center gap-2 flex-1 min-w-[200px]">
               <span class="text-[10.5px] font-bold text-amber-900 shrink-0">Authorization Note:</span>
@@ -1346,6 +1389,64 @@
               <div class="text-[10.5px] text-slate-500 font-normal">
                 Applies to all Specialists in the company. Double shifts &amp; multi-post rollovers require 12h or 16h cap.
               </div>
+            </div>
+          </div>
+
+          <!-- Approved OT Time Frames (Shift Start Time) -->
+          <div class="bg-white p-3 rounded-lg border border-slate-200 flex flex-col gap-2">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <div>
+                <div class="text-[10.5px] font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
+                  <span>Approved Overtime Time Frames (Shift Start Time):</span>
+                  <span id="companyOTPeriodsCountBadge" class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-mono text-[9.5px] normal-case">All 6 Periods</span>
+                </div>
+                <div class="text-[10.5px] text-slate-500">OT approvals apply only to shifts whose start time falls within the selected period(s).</div>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="setCompanyOTPeriodsSelection(true)"
+                  class="px-2 py-1 rounded border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[10px] font-bold text-slate-700 transition-colors">
+                  Select All
+                </button>
+                <button type="button" onclick="setCompanyOTPeriodsSelection(false)"
+                  class="px-2 py-1 rounded border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[10px] font-bold text-slate-700 transition-colors">
+                  Clear All
+                </button>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">
+              <label class="text-center py-2 px-1.5 rounded-lg border border-slate-200 cursor-pointer text-xs font-semibold hover:bg-slate-50 transition-all has-[:checked]:border-amber-500 has-[:checked]:bg-amber-100 has-[:checked]:text-amber-950 has-[:checked]:font-bold flex flex-col items-center gap-0.5">
+                <input type="checkbox" name="chkCompanyOTPeriod" value="day1" checked onchange="updateCompanyOTPeriodsWarning()" class="hidden">
+                <span class="font-bold">Day 1</span>
+                <span class="text-[9.5px] text-slate-500 font-normal font-mono">0400-0800</span>
+              </label>
+              <label class="text-center py-2 px-1.5 rounded-lg border border-slate-200 cursor-pointer text-xs font-semibold hover:bg-slate-50 transition-all has-[:checked]:border-amber-500 has-[:checked]:bg-amber-100 has-[:checked]:text-amber-950 has-[:checked]:font-bold flex flex-col items-center gap-0.5">
+                <input type="checkbox" name="chkCompanyOTPeriod" value="day2" checked onchange="updateCompanyOTPeriodsWarning()" class="hidden">
+                <span class="font-bold">Day 2</span>
+                <span class="text-[9.5px] text-slate-500 font-normal font-mono">0800-1200</span>
+              </label>
+              <label class="text-center py-2 px-1.5 rounded-lg border border-slate-200 cursor-pointer text-xs font-semibold hover:bg-slate-50 transition-all has-[:checked]:border-amber-500 has-[:checked]:bg-amber-100 has-[:checked]:text-amber-950 has-[:checked]:font-bold flex flex-col items-center gap-0.5">
+                <input type="checkbox" name="chkCompanyOTPeriod" value="swing1" checked onchange="updateCompanyOTPeriodsWarning()" class="hidden">
+                <span class="font-bold">Swing 1</span>
+                <span class="text-[9.5px] text-slate-500 font-normal font-mono">1200-1600</span>
+              </label>
+              <label class="text-center py-2 px-1.5 rounded-lg border border-slate-200 cursor-pointer text-xs font-semibold hover:bg-slate-50 transition-all has-[:checked]:border-amber-500 has-[:checked]:bg-amber-100 has-[:checked]:text-amber-950 has-[:checked]:font-bold flex flex-col items-center gap-0.5">
+                <input type="checkbox" name="chkCompanyOTPeriod" value="swing2" checked onchange="updateCompanyOTPeriodsWarning()" class="hidden">
+                <span class="font-bold">Swing 2</span>
+                <span class="text-[9.5px] text-slate-500 font-normal font-mono">1600-2000</span>
+              </label>
+              <label class="text-center py-2 px-1.5 rounded-lg border border-slate-200 cursor-pointer text-xs font-semibold hover:bg-slate-50 transition-all has-[:checked]:border-amber-500 has-[:checked]:bg-amber-100 has-[:checked]:text-amber-950 has-[:checked]:font-bold flex flex-col items-center gap-0.5">
+                <input type="checkbox" name="chkCompanyOTPeriod" value="grave1" checked onchange="updateCompanyOTPeriodsWarning()" class="hidden">
+                <span class="font-bold">Grave 1</span>
+                <span class="text-[9.5px] text-slate-500 font-normal font-mono">2000-0000</span>
+              </label>
+              <label class="text-center py-2 px-1.5 rounded-lg border border-slate-200 cursor-pointer text-xs font-semibold hover:bg-slate-50 transition-all has-[:checked]:border-amber-500 has-[:checked]:bg-amber-100 has-[:checked]:text-amber-950 has-[:checked]:font-bold flex flex-col items-center gap-0.5">
+                <input type="checkbox" name="chkCompanyOTPeriod" value="grave2" checked onchange="updateCompanyOTPeriodsWarning()" class="hidden">
+                <span class="font-bold">Grave 2</span>
+                <span class="text-[9.5px] text-slate-500 font-normal font-mono">0000-0400</span>
+              </label>
+            </div>
+            <div id="companyOTPeriodsWarning" class="hidden text-[10.5px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded px-2.5 py-1">
+              No time frames selected — overtime approvals will not apply to any shifts until at least one period is selected.
             </div>
           </div>
 
@@ -2009,7 +2110,7 @@
       queueSelectedShiftId: null,
       simProposal: null,
       otApprovals: {},
-      companyOT: { sixthDay: false, seventhDay: false, dailyCap: 8, weeklyCap: 40.0, notes: '', updatedAt: '' },
+      companyOT: { sixthDay: false, seventhDay: false, dailyCap: 8, weeklyCap: 40.0, approvedPeriods: ['day1', 'day2', 'swing1', 'swing2', 'grave1', 'grave2'], notes: '', updatedAt: '' },
       blackouts: { employees: {}, shifts: {} },
       autoFillAllowApprovedOT: true,
       autoFillPrioritizeNonOT: true,
@@ -2031,6 +2132,48 @@
     // Overtime approvals are at the company level: a single approval covers every SP in the company.
     const COMPANY_OT_STORAGE_KEY = 'ppa_shift_filler_company_ot_v1';
 
+    const OT_TIME_FRAMES = [
+      { key: 'day1', label: 'Day 1', rangeLabel: '0400-0800', start: 4.0, end: 8.0 },
+      { key: 'day2', label: 'Day 2', rangeLabel: '0800-1200', start: 8.0, end: 12.0 },
+      { key: 'swing1', label: 'Swing 1', rangeLabel: '1200-1600', start: 12.0, end: 16.0 },
+      { key: 'swing2', label: 'Swing 2', rangeLabel: '1600-2000', start: 16.0, end: 20.0 },
+      { key: 'grave1', label: 'Grave 1', rangeLabel: '2000-0000', start: 20.0, end: 24.0 },
+      { key: 'grave2', label: 'Grave 2', rangeLabel: '0000-0400', start: 0.0, end: 4.0 }
+    ];
+    const ALL_OT_PERIOD_KEYS = OT_TIME_FRAMES.map(p => p.key);
+
+    function normalizeApprovedPeriods(periods) {
+      if (periods === undefined || periods === null) {
+        return [...ALL_OT_PERIOD_KEYS];
+      }
+      if (!Array.isArray(periods)) {
+        return [...ALL_OT_PERIOD_KEYS];
+      }
+      const set = new Set(periods.map(p => String(p).trim()));
+      return ALL_OT_PERIOD_KEYS.filter(k => set.has(k));
+    }
+
+    function getShiftOTPeriod(shift) {
+      if (shift === null || shift === undefined) return null;
+      let h = (typeof shift === 'number')
+        ? shift
+        : ((shift.inTimeHours !== undefined) ? shift.inTimeHours : timeStringToHours(shift.inTime));
+      if (isNaN(h)) return null;
+      h = ((h % 24) + 24) % 24;
+      return OT_TIME_FRAMES.find(p => p.start <= h && h < p.end) || null;
+    }
+
+    function formatApprovedPeriodsSummary(approvedPeriods, includeRange = false) {
+      const norm = normalizeApprovedPeriods(approvedPeriods);
+      if (norm.length === ALL_OT_PERIOD_KEYS.length) return 'All Time Frames';
+      if (norm.length === 0) return 'No Time Frames';
+      return norm.map(k => {
+        const tf = OT_TIME_FRAMES.find(p => p.key === k);
+        if (!tf) return k;
+        return includeRange ? `${tf.label} (${tf.rangeLabel})` : tf.label;
+      }).join(', ');
+    }
+
     function loadCompanyOTFromStorage() {
       try {
         const raw = localStorage.getItem(COMPANY_OT_STORAGE_KEY);
@@ -2042,6 +2185,7 @@
               seventhDay: Boolean(parsed.seventhDay),
               dailyCap: (parsed.dailyCap === 16 || parsed.dailyCap === 12) ? parsed.dailyCap : 8,
               weeklyCap: cleanFloat(parsed.weeklyCap) || 40.0,
+              approvedPeriods: normalizeApprovedPeriods(parsed.approvedPeriods),
               notes: parsed.notes || '',
               updatedAt: parsed.updatedAt || ''
             };
@@ -2056,6 +2200,7 @@
           seventhDay: false,
           dailyCap: 8,
           weeklyCap: 40.0,
+          approvedPeriods: [...ALL_OT_PERIOD_KEYS],
           notes: '',
           updatedAt: ''
         };
@@ -2071,26 +2216,69 @@
       updateKPISummaries();
     }
 
-    function getCompanyOTApprovals() {
+    function getCompanyOTApprovals(shift = null) {
       if (!state.companyOT) {
         loadCompanyOTFromStorage();
       }
       const c = state.companyOT || {};
-      const hasAny = Boolean(c.sixthDay || c.seventhDay || (c.dailyCap && c.dailyCap > 8) || (c.weeklyCap && c.weeklyCap > 40.0));
+      const approvedPeriods = normalizeApprovedPeriods(c.approvedPeriods);
+      const allPeriodsSelected = approvedPeriods.length === ALL_OT_PERIOD_KEYS.length;
+      const baseHasAny = Boolean(c.sixthDay || c.seventhDay || (c.dailyCap && c.dailyCap > 8) || (c.weeklyCap && c.weeklyCap > 40.0));
+
+      if (shift !== null && shift !== undefined) {
+        const shiftPeriod = getShiftOTPeriod(shift);
+        const isPeriodApproved = shiftPeriod ? approvedPeriods.includes(shiftPeriod.key) : false;
+        if (!isPeriodApproved) {
+          return {
+            sixthDay: false,
+            seventhDay: false,
+            dailyCap: 8,
+            weeklyCap: 40.0,
+            approvedPeriods,
+            allPeriodsSelected: false,
+            notes: c.notes || '',
+            updatedAt: c.updatedAt || '',
+            hasAny: false,
+            baseHasAny,
+            periodBlocked: baseHasAny,
+            shiftPeriod
+          };
+        }
+        return {
+          sixthDay: Boolean(c.sixthDay),
+          seventhDay: Boolean(c.seventhDay),
+          dailyCap: (c.dailyCap === 16 || c.dailyCap === 12) ? c.dailyCap : 8,
+          weeklyCap: cleanFloat(c.weeklyCap) || 40.0,
+          approvedPeriods,
+          allPeriodsSelected,
+          notes: c.notes || '',
+          updatedAt: c.updatedAt || '',
+          hasAny: baseHasAny,
+          baseHasAny,
+          periodBlocked: false,
+          shiftPeriod
+        };
+      }
+
       return {
         sixthDay: Boolean(c.sixthDay),
         seventhDay: Boolean(c.seventhDay),
         dailyCap: (c.dailyCap === 16 || c.dailyCap === 12) ? c.dailyCap : 8,
         weeklyCap: cleanFloat(c.weeklyCap) || 40.0,
+        approvedPeriods,
+        allPeriodsSelected,
         notes: c.notes || '',
         updatedAt: c.updatedAt || '',
-        hasAny
+        hasAny: baseHasAny && approvedPeriods.length > 0,
+        baseHasAny,
+        periodBlocked: false,
+        shiftPeriod: null
       };
     }
 
-    function getEmployeeOTApprovals(eid) {
+    function getEmployeeOTApprovals(eid, shift = null) {
       // Overtime approvals are company-wide: a single approval covers every SP in the company
-      return getCompanyOTApprovals();
+      return getCompanyOTApprovals(shift);
     }
 
     // --- REAL-TIME BLACKOUT STORAGE & MANAGEMENT ---
@@ -2818,6 +3006,7 @@
         seventhDay: Boolean(newPolicy.seventhDay),
         dailyCap: (newPolicy.dailyCap === 16 || newPolicy.dailyCap === 12) ? newPolicy.dailyCap : 8,
         weeklyCap: cleanFloat(newPolicy.weeklyCap) || 40.0,
+        approvedPeriods: normalizeApprovedPeriods(newPolicy.approvedPeriods),
         notes: (newPolicy.notes || '').trim(),
         updatedAt: new Date().toLocaleTimeString()
       };
@@ -2841,7 +3030,8 @@
         if (state.companyOT.dailyCap > 8) tags.push(`${state.companyOT.dailyCap}h Cap`);
         if (state.companyOT.weeklyCap > 40.0) tags.push(`${state.companyOT.weeklyCap}h Wk`);
         if (tags.length > 0) {
-          showToast(`Company Overtime Policy Updated: ${tags.join(', ')} Authorized across all Specialists.`);
+          const periodSummary = formatApprovedPeriodsSummary(state.companyOT.approvedPeriods);
+          showToast(`Company Overtime Policy Updated: ${tags.join(', ')} (${periodSummary}) Authorized across all Specialists.`);
         } else {
           showToast('Company Overtime Policy reset to Standard (5-Day / 8h / 40h Max).');
         }
@@ -2850,6 +3040,9 @@
 
     function quickGrantOTApproval(eid, approvalType, shiftId = null) {
       const cur = getCompanyOTApprovals();
+      if (!cur.approvedPeriods || cur.approvedPeriods.length === 0) {
+        cur.approvedPeriods = [...ALL_OT_PERIOD_KEYS];
+      }
       let label = '';
       if (approvalType === 'sixthDay') {
         cur.sixthDay = true;
@@ -2866,7 +3059,38 @@
         label = '16-Hour Daily Cap';
       }
       setCompanyOTPolicy(cur, false);
-      showToast(`Authorized ${label} company-wide (covers every SP in the company).`);
+      showToast(`Authorized ${label} company-wide (${formatApprovedPeriodsSummary(cur.approvedPeriods)}).`);
+    }
+
+    function setCompanyOTPeriodsSelection(selectAll) {
+      const chks = document.getElementsByName('chkCompanyOTPeriod');
+      for (const c of chks) {
+        c.checked = Boolean(selectAll);
+      }
+      updateCompanyOTPeriodsWarning();
+    }
+
+    function updateCompanyOTPeriodsWarning() {
+      const chks = document.getElementsByName('chkCompanyOTPeriod');
+      let count = 0;
+      for (const c of chks) {
+        if (c.checked) count++;
+      }
+      const warn = document.getElementById('companyOTPeriodsWarning');
+      if (warn) {
+        warn.classList.toggle('hidden', count > 0);
+      }
+      const badge = document.getElementById('companyOTPeriodsCountBadge');
+      if (badge) {
+        badge.textContent = count === ALL_OT_PERIOD_KEYS.length ? 'All 6 Periods' : `${count} of ${ALL_OT_PERIOD_KEYS.length} Selected`;
+      }
+    }
+
+    function setOfficerOTPeriodsSelection(selectAll) {
+      const chks = document.getElementsByName('chkOfficerOTPeriod');
+      for (const c of chks) {
+        c.checked = Boolean(selectAll);
+      }
     }
 
     function openOTApprovalsModal() {
@@ -2898,6 +3122,14 @@
       }
       if (numWk) numWk.value = ot.weeklyCap || 40.0;
       if (txtNotes) txtNotes.value = ot.notes || '';
+
+      const periodChks = document.getElementsByName('chkCompanyOTPeriod');
+      if (periodChks) {
+        for (const c of periodChks) {
+          c.checked = ot.approvedPeriods.includes(c.value);
+        }
+      }
+      updateCompanyOTPeriodsWarning();
 
       // Update KPI strip in modal
       const kpiStatus = document.getElementById('companyKpiStatus');
@@ -2937,6 +3169,9 @@
         parts.push(ot.seventhDay ? '7th Day Allowed' : '');
         parts.push(ot.dailyCap > 8 ? `${ot.dailyCap}h Daily Cap` : '8h Daily Cap');
         parts.push(`${ot.weeklyCap}h Wk Max`);
+        if (ot.baseHasAny) {
+          parts.push(formatApprovedPeriodsSummary(ot.approvedPeriods));
+        }
         policySummary.textContent = parts.filter(Boolean).join(' • ');
       }
 
@@ -2999,13 +3234,20 @@
       }
       const weeklyCap = parseFloat(document.getElementById('companyFormWeeklyCap').value) || 40.0;
       const notes = (document.getElementById('companyFormNotes').value || '').trim();
+      const approvedPeriods = [];
+      const periodChks = document.getElementsByName('chkCompanyOTPeriod');
+      if (periodChks) {
+        for (const c of periodChks) {
+          if (c.checked) approvedPeriods.push(c.value);
+        }
+      }
 
-      setCompanyOTPolicy({ sixthDay, seventhDay, dailyCap, weeklyCap, notes });
+      setCompanyOTPolicy({ sixthDay, seventhDay, dailyCap, weeklyCap, approvedPeriods, notes });
     }
 
     function resetCompanyOTPolicy() {
       if (confirm('Reset company-wide overtime policy to Standard (5-Day Max, 8-Hour Daily Cap, 40-Hour Weekly Max)?')) {
-        setCompanyOTPolicy({ sixthDay: false, seventhDay: false, dailyCap: 8, weeklyCap: 40.0, notes: '' });
+        setCompanyOTPolicy({ sixthDay: false, seventhDay: false, dailyCap: 8, weeklyCap: 40.0, approvedPeriods: [...ALL_OT_PERIOD_KEYS], notes: '' });
       }
     }
 
@@ -3021,15 +3263,24 @@
       }
       const weeklyCap = parseFloat(document.getElementById('numOfficerWeeklyCap').value) || 40.0;
       const notes = (document.getElementById('txtOfficerOTNote').value || '').trim();
+      const approvedPeriods = [];
+      const periodChks = document.getElementsByName('chkOfficerOTPeriod');
+      if (periodChks && periodChks.length > 0) {
+        for (const c of periodChks) {
+          if (c.checked) approvedPeriods.push(c.value);
+        }
+      } else {
+        approvedPeriods.push(...getCompanyOTApprovals().approvedPeriods);
+      }
 
-      setCompanyOTPolicy({ sixthDay, seventhDay, dailyCap, weeklyCap, notes });
+      setCompanyOTPolicy({ sixthDay, seventhDay, dailyCap, weeklyCap, approvedPeriods, notes });
       const modal = document.getElementById('modalOfficerDetail');
       const eid = modal ? modal.getAttribute('data-active-eid') : null;
       if (eid) openOfficerDetailModal(eid);
     }
 
     function clearOfficerDetailOTApprovals() {
-      setCompanyOTPolicy({ sixthDay: false, seventhDay: false, dailyCap: 8, weeklyCap: 40.0, notes: '' });
+      setCompanyOTPolicy({ sixthDay: false, seventhDay: false, dailyCap: 8, weeklyCap: 40.0, approvedPeriods: [...ALL_OT_PERIOD_KEYS], notes: '' });
       const modal = document.getElementById('modalOfficerDetail');
       const eid = modal ? modal.getAttribute('data-active-eid') : null;
       if (eid) openOfficerDetailModal(eid);
@@ -3818,11 +4069,11 @@
       return { isBlocked: false, reason: '' };
     }
 
-    function getEmployeeEffectiveLimit(emp) {
+    function getEmployeeEffectiveLimit(emp, shift = null) {
       if (!emp) return 45.0;
       const lim = cleanFloat(emp.limit);
       const isPartTime = (lim > 0 && lim < 40.0);
-      const ot = getEmployeeOTApprovals(emp.eid);
+      const ot = getEmployeeOTApprovals(emp.eid, shift);
 
       // Part-time specialists keep their contracted PT limit unless an explicit higher weeklyCap was authorized
       if (isPartTime) {
@@ -5492,7 +5743,7 @@
         const currentH = getEmployeeWeekHours(eid, dt);
         const dInfo = emp.daily[dt] || {};
         const existingShiftsOnDate = state.empDayWorkingShifts[eid] ? (state.empDayWorkingShifts[eid][dt] || []) : [];
-        const effLimit = getEmployeeEffectiveLimit(emp);
+        const effLimit = getEmployeeEffectiveLimit(emp, shift);
 
         // 1. Check Status Block (Real-Time Blackout, LOA, Locked Out, Inactive, Bereavement, Transfer, Date notes)
         const status = getEmployeeStatus(emp, dt, shift.jobNumber);
@@ -5576,13 +5827,16 @@
         const empDates = getEmployeeWeekWorkingDates(eid, dt);
         const isAlreadyWorkingOnDate = empDates.has(dt);
         const projectedDaysWorked = isAlreadyWorkingOnDate ? empDates.size : empDates.size + 1;
-        const approvals = getEmployeeOTApprovals(eid);
+        const approvals = getEmployeeOTApprovals(eid, shift);
+        const periodNote = (approvals.periodBlocked && approvals.shiftPeriod)
+          ? ` — OT not approved for ${approvals.shiftPeriod.label} (${approvals.shiftPeriod.rangeLabel})`
+          : '';
 
         if (projectedDaysWorked === 6 && !approvals.sixthDay) {
           conflicted.push({
             emp,
-            reason: `6th Day OT approval required: Already scheduled ${empDates.size} days in week (needs 6th Day Approval)`,
-            canQuickApprove: 'sixthDay',
+            reason: `6th Day OT approval required: Already scheduled ${empDates.size} days in week (needs 6th Day Approval${periodNote})`,
+            canQuickApprove: approvals.periodBlocked ? null : 'sixthDay',
             currentH,
             projectedH: currentH + shHours,
             willOvertime: true
@@ -5593,8 +5847,8 @@
         if (projectedDaysWorked >= 7 && !approvals.seventhDay) {
           conflicted.push({
             emp,
-            reason: `7th Day OT approval required: Already scheduled ${empDates.size} days in week (needs 7th Day Approval)`,
-            canQuickApprove: 'seventhDay',
+            reason: `7th Day OT approval required: Already scheduled ${empDates.size} days in week (needs 7th Day Approval${periodNote})`,
+            canQuickApprove: approvals.periodBlocked ? null : 'seventhDay',
             currentH,
             projectedH: currentH + shHours,
             willOvertime: true
@@ -6211,7 +6465,6 @@
       const p1W = parseTimeWindow(dInfo.p1);
       const p2W = parseTimeWindow(dInfo.p2);
       const hWs = parseHiredWindows(dInfo.hired);
-      const approvals = getEmployeeOTApprovals(emp.eid);
       const allScheduledShifts = getEmployeeAllScheduledShifts(emp.eid);
 
       openShifts.forEach(s => {
@@ -6223,12 +6476,13 @@
         // Overlap check across all scheduled shifts
         if (allScheduledShifts.some(es => shiftsOverlap(es, s))) return;
 
-        // 0000-2359 Calendar-Day cap & Non-billable OT check
-        const dailyImpact = evaluateEmployeeDailyImpactForShift(emp.eid, s, approvals);
+        // 0000-2359 Calendar-Day cap & Non-billable OT check (scoped to shift start time frame)
+        const shiftApprovals = getEmployeeOTApprovals(emp.eid, s);
+        const dailyImpact = evaluateEmployeeDailyImpactForShift(emp.eid, s, shiftApprovals);
         if (dailyImpact.capExceeded || dailyImpact.multiPostBlocked) return;
 
-        // Weekly hours check (allows >45h if company overtime is approved)
-        const effLimit = getEmployeeEffectiveLimit(emp);
+        // Weekly hours check (allows >45h if company overtime is approved for this shift's time frame)
+        const effLimit = getEmployeeEffectiveLimit(emp, s);
         if (emp.actualHours + s.countedHours > effLimit + 0.01) return;
 
         const inT = s.inTimeHours;
@@ -6381,8 +6635,21 @@
           return;
         }
 
+        // 6th/7th day check scoped to this shift's start time frame
+        const shiftApprovals = getEmployeeOTApprovals(emp.eid, s);
+        if (projDays === 6 && !shiftApprovals.sixthDay) {
+          const periodLabel = shiftApprovals.shiftPeriod ? `${shiftApprovals.shiftPeriod.label} (${shiftApprovals.shiftPeriod.rangeLabel})` : 'this start time';
+          blockedNonBillable.push({ shift: s, reason: `6th Day OT not approved for ${periodLabel}` });
+          return;
+        }
+        if (projDays >= 7 && !shiftApprovals.seventhDay) {
+          const periodLabel = shiftApprovals.shiftPeriod ? `${shiftApprovals.shiftPeriod.label} (${shiftApprovals.shiftPeriod.rangeLabel})` : 'this start time';
+          blockedNonBillable.push({ shift: s, reason: `7th Day OT not approved for ${periodLabel}` });
+          return;
+        }
+
         // Calendar Day (0000-2359) Hour Cap Enforcement (12h/16h caps)
-        const dailyImpact = evaluateEmployeeDailyImpactForShift(emp.eid, s, approvals);
+        const dailyImpact = evaluateEmployeeDailyImpactForShift(emp.eid, s, shiftApprovals);
         if (dailyImpact.capExceeded) {
           blockedNonBillable.push({
             shift: s,
@@ -6506,7 +6773,7 @@
       shiftItems.forEach(({ shift: s, label, isRollover }) => {
         const projectedH = emp.actualHours + s.countedHours;
         const isOT = projectedH > 45.0; // Weekly target <45h
-        const approvals = getEmployeeOTApprovals(emp.eid);
+        const approvals = getEmployeeOTApprovals(emp.eid, s);
         const dailyImpact = evaluateEmployeeDailyImpactForShift(emp.eid, s, approvals);
         const isThroughAndThrough = dailyImpact.isThroughAndThrough;
         const isBillableOT = dailyImpact.isBillableShiftOT;
@@ -6594,7 +6861,7 @@
       shift.assignedTier = tierLabel;
       shift.isOpen = false;
 
-      const approvals = getEmployeeOTApprovals(employee.eid);
+      const approvals = getEmployeeOTApprovals(employee.eid, shift);
       const dailyImpact = evaluateEmployeeDailyImpactForShift(employee.eid, shift, approvals);
       const weekDates = getEmployeeWeekWorkingDates(employee.eid, shift.workDateNorm);
       const weekHours = getEmployeeWeekHours(employee.eid, shift.workDateNorm);
@@ -7623,6 +7890,12 @@
       }
       if (numWk) numWk.value = ot.weeklyCap || 45.0;
       if (txtNote) txtNote.value = ot.notes || '';
+      const officerPeriodChks = document.getElementsByName('chkOfficerOTPeriod');
+      if (officerPeriodChks) {
+        for (const c of officerPeriodChks) {
+          c.checked = ot.approvedPeriods.includes(c.value);
+        }
+      }
 
       const empDays = (state.empWorkingDates && state.empWorkingDates[eid]) ? state.empWorkingDates[eid].size : 0;
       if (daysNotice) {
@@ -7636,6 +7909,7 @@
           if (ot.seventhDay) tags.push('7th Day');
           if (ot.dailyCap > 8) tags.push(`${ot.dailyCap}h Cap`);
           if (ot.weeklyCap > 40.0) tags.push(`${ot.weeklyCap}h Wk`);
+          if (!ot.allPeriodsSelected) tags.push(formatApprovedPeriodsSummary(ot.approvedPeriods));
           badgeStatus.textContent = `Company Policy: ${tags.join(', ')} Authorized`;
           badgeStatus.className = 'px-2 py-0.5 rounded text-[10px] font-black bg-amber-100 text-amber-900 border border-amber-300';
         } else {
@@ -8029,7 +8303,7 @@
           const eid = emp.eid;
           if (state.wwEmployeeEids && !state.wwEmployeeEids.has(eid)) return;
           if (emp.isFromWinTeamOnly) return;
-          const effLimit = getEmployeeEffectiveLimit(emp);
+          const effLimit = getEmployeeEffectiveLimit(emp, shift);
 
           // 1. Status Block: Real-Time Blackout, Inactive, LOA, Locked Out, Bereavement, or Date-Specific Conflict
           const status = getEmployeeStatus(emp, dt, shift.jobNumber);
@@ -8084,7 +8358,7 @@
           );
           const isAlreadyWorkingOnDate = curWorkingDates.has(dt);
           const projectedDaysWorked = isAlreadyWorkingOnDate ? curWorkingDates.size : curWorkingDates.size + 1;
-          const approvals = getEmployeeOTApprovals(eid);
+          const approvals = getEmployeeOTApprovals(eid, shift);
 
           if (projectedDaysWorked === 6 && !approvals.sixthDay) return;
           if (projectedDaysWorked >= 7 && !approvals.seventhDay) return;
@@ -9386,6 +9660,9 @@
         if (companyOT.sixthDay) tags.push('6D');
         if (companyOT.seventhDay) tags.push('7D');
         if (companyOT.dailyCap > 8) tags.push(`${companyOT.dailyCap}h`);
+        if (companyOT.baseHasAny && !companyOT.allPeriodsSelected) {
+          tags.push(`${companyOT.approvedPeriods.length}P`);
+        }
         badgeOTCount.textContent = tags.length > 0 ? tags.join(' • ') : 'Standard';
       }
       const simAuditOTCount = document.getElementById('simAuditOTCount');
@@ -9394,7 +9671,10 @@
         if (companyOT.sixthDay) tags.push('6th Day');
         if (companyOT.seventhDay) tags.push('7th Day');
         if (companyOT.dailyCap > 8) tags.push(`${companyOT.dailyCap}h Cap`);
-        simAuditOTCount.textContent = tags.length > 0 ? `Company OT: ${tags.join(', ')}` : 'Standard 5-Day / 8h Cap (No OT)';
+        const periodTag = (companyOT.baseHasAny && !companyOT.allPeriodsSelected)
+          ? ` [${formatApprovedPeriodsSummary(companyOT.approvedPeriods)}]`
+          : '';
+        simAuditOTCount.textContent = tags.length > 0 ? `Company OT: ${tags.join(', ')}${periodTag}` : 'Standard 5-Day / 8h Cap (No OT)';
       }
 
       // Discrepancy counts
