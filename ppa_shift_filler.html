@@ -1877,6 +1877,7 @@
               <th class="p-2.5">EID</th>
               <th class="p-2.5">Specialist Name</th>
               <th class="p-2.5 bg-amber-100/80 text-amber-950 font-extrabold border-l border-r border-amber-300 min-w-[140px]">WW Notes</th>
+              <th class="p-2.5 bg-sky-100/85 text-sky-950 font-extrabold border-r border-sky-300 min-w-[230px]" title="Exact Working Weeks cell quote and source citation proving why this specialist was approved for this shift">Availability Proof &amp; Source</th>
               <th class="p-2.5">Date</th>
               <th class="p-2.5">Shift Time</th>
               <th class="p-2.5">Hours</th>
@@ -3372,31 +3373,58 @@
       'open': [{ start: 0.0, end: 24.0 }]
     };
 
+    function formatHoursToHHMM(h) {
+      if (typeof h !== 'number' || isNaN(h)) return '00:00';
+      const norm = ((h % 24) + 24) % 24;
+      let hrs = Math.floor(norm);
+      let mins = Math.round((norm - hrs) * 60);
+      if (mins === 60) { hrs = (hrs + 1) % 24; mins = 0; }
+      return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
+    }
+
     function parseTimeWindow(wStr) {
       if (!wStr) return null;
       const clean = String(wStr).trim();
-      const m = clean.match(/^(\d{2})(\d{2})-(\d{2})(\d{2})$/);
+      if (!clean) return null;
+      const lower = clean.toLowerCase();
+      if (BLOCK_DEFS[lower]) {
+        return { ...BLOCK_DEFS[lower][0] };
+      }
+      const m = clean.match(/^(\d{1,2}):?(\d{2})\s*-\s*(\d{1,2}):?(\d{2})$/);
       if (!m) return null;
       const sh = parseInt(m[1], 10) + parseInt(m[2], 10) / 60.0;
       let eh = parseInt(m[3], 10) + parseInt(m[4], 10) / 60.0;
       if (eh === 0 && sh > 0) eh = 24.0;
+      else if (eh <= sh && !(sh === 0 && eh === 0)) eh += 24.0;
       return { start: sh, end: eh };
     }
 
     function parseHiredWindows(hiredStr) {
       if (!hiredStr) return [];
       const clean = String(hiredStr).toLowerCase().trim();
-      if (!clean || ['n/a', 'dedication', 'not available', 'tor', 'opt out', 'shift replacement'].includes(clean)) {
+      if (!clean || /^(?:n\/a|dedicat(?:ed|ion)?|not\s*available|unavailable|tor|t\.o\.r\.|opt[\s-]?out|shift\s*replacement)$/i.test(clean)) {
         return [];
       }
       const windows = [];
       const parts = clean.split(/[/,]+/);
       for (let p of parts) {
         p = p.trim();
+        if (!p) continue;
         let matched = false;
         for (const [bName, bWins] of Object.entries(BLOCK_DEFS)) {
           if (p.startsWith(bName) || p === bName.replace(/\s+/g, '')) {
-            windows.push(...bWins);
+            // Handle qualifiers like "Day 1 - 0700 Start", "Day 1 after 0600", "Day 1 until 0700"
+            const startQual = p.match(/(?:(\d{3,4})\s*start|(?:after|from)\s*(\d{3,4}))/i);
+            const endQual = p.match(/(?:until|before|end)\s*(\d{3,4})/i);
+            const startClamp = startQual ? timeStringToHours(startQual[1] || startQual[2]) : null;
+            const endClamp = endQual ? timeStringToHours(endQual[1]) : null;
+            for (const bw of bWins) {
+              const s = (startClamp !== null) ? Math.max(bw.start, startClamp) : bw.start;
+              const e = (endClamp !== null) ? Math.min(bw.end, endClamp) : bw.end;
+              if (s < e) {
+                windows.push({ start: s, end: e });
+              }
+            }
             matched = true;
             break;
           }
@@ -3407,6 +3435,166 @@
         }
       }
       return windows;
+    }
+
+    function isTimeInWindow(inT, win) {
+      if (!win || typeof inT !== 'number' || isNaN(inT)) return false;
+      if (win.end > 24.0) {
+        return (win.start <= inT && inT < 24.0) || (0.0 <= inT && inT < (win.end - 24.0));
+      }
+      return win.start <= inT && inT < win.end;
+    }
+
+    function getDailyCellHardBlock(dInfo) {
+      if (!dInfo) return null;
+      const fields = [
+        { field: 'Preferred 1st Choice', val: (dInfo.p1 || '').trim() },
+        { field: 'Preferred 2nd Choice', val: (dInfo.p2 || '').trim() },
+        { field: 'Hired AV', val: (dInfo.hired || '').trim() }
+      ];
+      for (const { field, val } of fields) {
+        if (!val) continue;
+        const lower = val.toLowerCase();
+        if (/dedicat(?:ed|ion)/i.test(lower)) return { reason: 'Dedicated Specialist', field, cellValue: val };
+        if (/\b(?:tor|t\.o\.r\.|time[-_\s]?off[-_\s]?request)\b/i.test(lower)) return { reason: 'Time Off Request (TOR)', field, cellValue: val };
+        if (/not\s*available|\bunavailable\b/i.test(lower)) return { reason: 'Not Available', field, cellValue: val };
+        if (/opt[\s-]?out/i.test(lower)) return { reason: 'Opted out', field, cellValue: val };
+        if (/shift\s*replacement/i.test(lower)) return { reason: 'Shift Replacement', field, cellValue: val };
+        if (/\bloa\b|leave\s+of\s+absence/i.test(lower)) return { reason: 'Leave of Absence (LOA)', field, cellValue: val };
+        if (/resign(ed|ation)?|in[-_\s]?active|lock(ed)?[-_\s]?out/i.test(lower)) return { reason: val, field, cellValue: val };
+      }
+      return null;
+    }
+
+    // Single source of truth for WW availability evaluation & human-verifiable proof citation
+    function evaluateEmployeeAvailabilityForShift(emp, shift) {
+      const dt = shift ? shift.workDateNorm : '';
+      const inT = (shift && shift.inTimeHours !== undefined) ? shift.inTimeHours : timeStringToHours(shift ? shift.inTime : '');
+      const shiftStartText = (shift && shift.inTime) ? String(shift.inTime).trim() : formatHoursToHHMM(inT);
+      const dInfo = (emp && emp.daily && dt) ? emp.daily[dt] : null;
+
+      if (!dInfo) {
+        return {
+          isAvailable: false,
+          blockReason: `No Working Weeks availability record for ${dt || 'this date'}`,
+          matchedTier: null,
+          tierNum: null,
+          sourceField: null,
+          exactCellQuote: '',
+          parsedWindowText: '',
+          shiftStartText,
+          wwFileName: '',
+          wwRowNum: null,
+          wwDateHeader: dt,
+          allDayCells: { p1: '', p2: '', hired: '' },
+          summaryLine: `No Working Weeks entry for ${dt}`
+        };
+      }
+
+      const p1Val = (dInfo.p1 || '').trim();
+      const p2Val = (dInfo.p2 || '').trim();
+      const hiredVal = (dInfo.hired || '').trim();
+      const wwFileName = dInfo.wwFileName || (state.filesStatus && state.filesStatus.ww && state.filesStatus.ww.filename) || 'Working Weeks CSV';
+      const wwRowNum = dInfo.wwRowNum || (emp && emp.wwIndex ? emp.wwIndex + 3 : null);
+      const wwDateHeader = dInfo.wwDateHeader || dt;
+      const allDayCells = { p1: p1Val, p2: p2Val, hired: hiredVal };
+
+      const hardBlock = getDailyCellHardBlock(dInfo);
+      if (hardBlock) {
+        return {
+          isAvailable: false,
+          blockReason: hardBlock.reason,
+          matchedTier: null,
+          tierNum: null,
+          sourceField: hardBlock.field,
+          exactCellQuote: hardBlock.cellValue,
+          parsedWindowText: '',
+          shiftStartText,
+          wwFileName,
+          wwRowNum,
+          wwDateHeader,
+          allDayCells,
+          summaryLine: `Blocked by ${hardBlock.field}: "${hardBlock.cellValue}"`
+        };
+      }
+
+      const p1W = parseTimeWindow(p1Val);
+      if (p1W && isTimeInWindow(inT, p1W)) {
+        const winText = `${formatHoursToHHMM(p1W.start)}–${formatHoursToHHMM(p1W.end)}`;
+        return {
+          isAvailable: true,
+          blockReason: null,
+          matchedTier: '1st Choice',
+          tierNum: 1,
+          sourceField: 'Preferred 1st Choice',
+          exactCellQuote: p1Val,
+          parsedWindowText: winText,
+          shiftStartText,
+          wwFileName,
+          wwRowNum,
+          wwDateHeader,
+          allDayCells,
+          summaryLine: `Matched Preferred 1st Choice: "${p1Val}" (${shiftStartText} ∈ ${winText})`
+        };
+      }
+
+      const p2W = parseTimeWindow(p2Val);
+      if (p2W && isTimeInWindow(inT, p2W)) {
+        const winText = `${formatHoursToHHMM(p2W.start)}–${formatHoursToHHMM(p2W.end)}`;
+        return {
+          isAvailable: true,
+          blockReason: null,
+          matchedTier: '2nd Choice',
+          tierNum: 2,
+          sourceField: 'Preferred 2nd Choice',
+          exactCellQuote: p2Val,
+          parsedWindowText: winText,
+          shiftStartText,
+          wwFileName,
+          wwRowNum,
+          wwDateHeader,
+          allDayCells,
+          summaryLine: `Matched Preferred 2nd Choice: "${p2Val}" (${shiftStartText} ∈ ${winText})`
+        };
+      }
+
+      const hWs = parseHiredWindows(hiredVal);
+      for (const hw of hWs) {
+        if (isTimeInWindow(inT, hw)) {
+          const winText = `${formatHoursToHHMM(hw.start)}–${formatHoursToHHMM(hw.end)}`;
+          return {
+            isAvailable: true,
+            blockReason: null,
+            matchedTier: 'Hired AV',
+            tierNum: 3,
+            sourceField: 'Hired AV',
+            exactCellQuote: hiredVal,
+            parsedWindowText: winText,
+            shiftStartText,
+            wwFileName,
+            wwRowNum,
+            wwDateHeader,
+            allDayCells,
+            summaryLine: `Matched Hired AV: "${hiredVal}" (${shiftStartText} ∈ ${winText})`
+          };
+        }
+      }
+
+      return {
+        isAvailable: false,
+        blockReason: `Shift start ${shiftStartText} is outside availability (1st: "${p1Val || '—'}", 2nd: "${p2Val || '—'}", Hired AV: "${hiredVal || '—'}")`,
+        matchedTier: null,
+        tierNum: null,
+        sourceField: null,
+        exactCellQuote: [p1Val, p2Val, hiredVal].filter(Boolean).join(' | '),
+        parsedWindowText: '',
+        shiftStartText,
+        wwFileName,
+        wwRowNum,
+        wwDateHeader,
+        allDayCells,
+        summaryLine: `Outside availability for ${shiftStartText} (1st: "${p1Val || '—'}", 2nd: "${p2Val || '—'}", Hired: "${hiredVal || '—'}")`
+      };
     }
 
     function timeStringToHours(tStr) {
@@ -4058,14 +4246,33 @@
         const targetDate = normDate(dateStr);
         const year = state.dates[0].split('/')[2] || '2026';
 
-        // Check for date-specific TOR
-        const torRegex = /(?:tor|time[-_\s]?off[-_\s]?request|t\.o\.r\.)\s*[:\s-]?\s*(\d{1,2}[./]\d{1,2})(?:\s*(?:-|–|—|to)\s*(\d{1,2}[./]\d{1,2}))?/gi;
+        // Check for date-specific TOR (supports ranges like 11/13-11/15 and lists like 11.12 & 11.13)
+        const torRegex = /(?:tor|time[-_\s]?off[-_\s]?request|t\.o\.r\.)\s*[:\s-]?\s*(\d{1,2}[./]\d{1,2})(?:\s*(?:-|–|—|to)\s*(\d{1,2}[./]\d{1,2}))?(?:\s*(?:&|,|and)\s*(\d{1,2}[./]\d{1,2}))?/gi;
         let torM;
         while ((torM = torRegex.exec(fullNotes)) !== null) {
           const startStr = torM[1].replace('.', '/');
           const endStr = torM[2] ? torM[2].replace('.', '/') : null;
           if (isDateInTorRange(targetDate, startStr, endStr, year)) {
             return { isBlocked: true, reason: `TOR on ${torM[1]}${torM[2] ? ' - ' + torM[2] : ''}` };
+          }
+          if (torM[3]) {
+            const extraStr = torM[3].replace('.', '/');
+            if (isDateInTorRange(targetDate, extraStr, null, year)) {
+              return { isBlocked: true, reason: `TOR on ${torM[3]}` };
+            }
+          }
+        }
+
+        // Check for "Last Day MM/DD" — block shifts strictly after Last Day
+        const lastDayRegex = /last\s+day\s*[:\s-]?\s*(\d{1,2}[./]\d{1,2}(?:[./]\d{2,4})?)/gi;
+        let ldM;
+        while ((ldM = lastDayRegex.exec(fullNotes)) !== null) {
+          const ldStr = ldM[1].replace(/\./g, '/');
+          const ldNorm = ldStr.split('/').length === 2 ? `${ldStr}/${year}` : normDate(ldStr);
+          const targetMs = parseDateToNoonMs(targetDate);
+          const ldMs = parseDateToNoonMs(ldNorm);
+          if (!isNaN(targetMs) && !isNaN(ldMs) && targetMs > ldMs) {
+            return { isBlocked: true, reason: `After Last Day (${ldM[1]})` };
           }
         }
 
@@ -4845,18 +5052,46 @@
         return false;
       }
 
-      const dateCols = [9, 13, 17, 21, 25, 29, 33];
-      const parsedDates = [];
-
-      dateCols.forEach(col => {
-        if (lines[1] && col < lines[1].length) {
-          const txt = lines[1][col];
-          const m = txt.match(/(\d+[-/]\d+[-/]\d+)/);
-          if (m) {
-            parsedDates.push(normDate(m[1]));
+      // Detect day blocks dynamically from Row 3 ("Preferred 1st Choice") or fall back to standard 4-col offsets
+      const dayGroups = [];
+      if (lines[2]) {
+        for (let c = 0; c < lines[2].length; c++) {
+          if (/preferred\s*1st\s*choice/i.test(lines[2][c] || '')) {
+            let dtNorm = '';
+            let rawHeader = '';
+            for (let offset = 0; offset < 4; offset++) {
+              const hdrTxt = (lines[1] && (c + offset) < lines[1].length) ? (lines[1][c + offset] || '') : '';
+              const m = hdrTxt.match(/(\d+[-/]\d+[-/]\d+)/);
+              if (m) {
+                dtNorm = normDate(m[1]);
+                rawHeader = hdrTxt.replace(/\s+/g, ' ').trim();
+                break;
+              }
+            }
+            if (dtNorm) {
+              dayGroups.push({ dt: dtNorm, baseCol: c, rawHeader });
+            }
           }
         }
-      });
+      }
+      if (dayGroups.length === 0) {
+        const dateCols = [9, 13, 17, 21, 25, 29, 33];
+        dateCols.forEach((col, idx) => {
+          if (lines[1] && col < lines[1].length) {
+            const txt = lines[1][col] || '';
+            const m = txt.match(/(\d+[-/]\d+[-/]\d+)/);
+            if (m) {
+              dayGroups.push({
+                dt: normDate(m[1]),
+                baseCol: 8 + idx * 4,
+                rawHeader: txt.replace(/\s+/g, ' ').trim()
+              });
+            }
+          }
+        });
+      }
+
+      const parsedDates = dayGroups.map(g => g.dt);
 
       if (parsedDates.length === 0) {
         state.fileParseErrors.push(`Working Weeks file "${fileName}" is missing valid date headers in row 2.`);
@@ -4880,13 +5115,21 @@
         const sheetHours = cleanFloat(r[7]);
 
         const daily = {};
-        parsedDates.forEach((dt, idx) => {
-          const c = 8 + idx * 4;
+        dayGroups.forEach(({ dt, baseCol, rawHeader }) => {
+          const c = baseCol;
           const p1 = (c < r.length) ? r[c].trim() : '';
           const p2 = (c + 1 < r.length) ? r[c + 1].trim() : '';
           const hired = (c + 2 < r.length) ? r[c + 2].trim() : '';
           const wt = (c + 3 < r.length) ? r[c + 3].trim() : '';
-          daily[dt] = { p1, p2, hired, wwReferenceWT: wt };
+          daily[dt] = {
+            p1,
+            p2,
+            hired,
+            wwReferenceWT: wt,
+            wwFileName: fileName,
+            wwRowNum: i + 1,
+            wwDateHeader: rawHeader || dt
+          };
         });
 
         // Parse tags from notes
@@ -5791,22 +6034,13 @@
           return;
         }
 
-        // 2. Check Daily Hard Locks: Dedicated / TOR / Not Available / Opt Out across P1, P2, Hired
-        const p1Val = (dInfo.p1 || '').trim();
-        const p2Val = (dInfo.p2 || '').trim();
-        const hiredVal = (dInfo.hired || '').trim();
-        const blockPhrases = ['Dedication', 'TOR', 'Not Available', 'Opt Out'];
-
-        if (blockPhrases.includes(p1Val) || blockPhrases.includes(p2Val) || blockPhrases.includes(hiredVal)) {
-          let reason = 'Unavailable';
-          if (p1Val === 'Dedication' || p2Val === 'Dedication' || hiredVal === 'Dedication') reason = 'Dedicated Specialist';
-          else if (p1Val === 'TOR' || p2Val === 'TOR' || hiredVal === 'TOR') reason = 'Time Off Request (TOR)';
-          else if (p1Val === 'Not Available' || p2Val === 'Not Available' || hiredVal === 'Not Available') reason = 'Not Available';
-          else if (p1Val === 'Opt Out' || p2Val === 'Opt Out') reason = 'Opted out';
-
+        // 2. Check Daily Availability & Hard Locks (Unified Single Source of Truth)
+        const availCheck = evaluateEmployeeAvailabilityForShift(emp, shift);
+        if (!availCheck.isAvailable) {
           conflicted.push({
             emp,
-            reason,
+            reason: availCheck.blockReason,
+            availabilityProof: availCheck,
             currentH,
             projectedH: currentH + shHours,
             willOvertime: (currentH + shHours) > effLimit
@@ -5933,106 +6167,41 @@
         if (isOver45h) otReasons.push(`>45h Weekly (${(currentH + shHours).toFixed(1)}h)`);
         else if (isWeeklyOT) otReasons.push(`>${40}h Weekly (${(currentH + shHours).toFixed(1)}h)`);
 
-        // 6a. Check Preferences: Tier 1 (1st Choice)
-        const p1W = parseTimeWindow(p1Val);
-        if (p1W && p1W.start <= inT && inT < p1W.end) {
-          const item = {
-            emp,
-            tier: 'Tier 1 (1st Choice)',
-            tierLabel: '1st Choice' + rolloverNote,
-            tierNum: 1,
-            matchLabel: '1st Choice: ' + p1Val + rolloverNote,
-            currentH,
-            projectedH: currentH + shHours,
-            willOvertime: isOvertimeAssignment,
-            isOvertime: isOvertimeAssignment,
-            isBillableOT: isBillableShiftOT,
-            isThroughAndThrough,
-            isOver45: isOver45h,
-            otReasons: otReasons,
-            otApprovals: approvals,
-            projectedDayHours: dayProjectedHours,
-            dailyCap: maxDailyCap,
-            projectedDaysWorked: projectedDaysWorked,
-            effectiveLimit: effLimit,
-            isRollover: isRolloverSamePost,
-            priorityRank: (currentH < 20.0 ? 1 : 2),
-            hasNotes: hasNotes,
-            notesText: officerNotesText
-          };
-          tier1.push(item);
-          if (hasNotes) tierNotes.push(item);
-          allMatchesMap[eid] = item;
-          return;
-        }
+        // 6. Place into matched Preference Tier from evaluateEmployeeAvailabilityForShift
+        const tierConfig = availCheck.tierNum === 1
+          ? { tier: 'Tier 1 (1st Choice)', baseRank: 1, bucket: tier1 }
+          : (availCheck.tierNum === 2
+            ? { tier: 'Tier 2 (2nd Choice)', baseRank: 3, bucket: tier2 }
+            : { tier: 'Tier 3 (Hired AV)', baseRank: 5, bucket: tier3 });
 
-        // 6b. Check Preferences: Tier 2 (2nd Choice)
-        const p2W = parseTimeWindow(p2Val);
-        if (p2W && p2W.start <= inT && inT < p2W.end) {
-          const item = {
-            emp,
-            tier: 'Tier 2 (2nd Choice)',
-            tierLabel: '2nd Choice' + rolloverNote,
-            tierNum: 2,
-            matchLabel: '2nd Choice: ' + p2Val + rolloverNote,
-            currentH,
-            projectedH: currentH + shHours,
-            willOvertime: isOvertimeAssignment,
-            isOvertime: isOvertimeAssignment,
-            isBillableOT: isBillableShiftOT,
-            isThroughAndThrough,
-            isOver45: isOver45h,
-            otReasons: otReasons,
-            otApprovals: approvals,
-            projectedDayHours: dayProjectedHours,
-            dailyCap: maxDailyCap,
-            projectedDaysWorked: projectedDaysWorked,
-            effectiveLimit: effLimit,
-            isRollover: isRolloverSamePost,
-            priorityRank: (currentH < 20.0 ? 3 : 4),
-            hasNotes: hasNotes,
-            notesText: officerNotesText
-          };
-          tier2.push(item);
-          if (hasNotes) tierNotes.push(item);
-          allMatchesMap[eid] = item;
-          return;
-        }
-
-        // 6c. Check Preferences: Tier 3 (Hired AV)
-        const hWs = parseHiredWindows(hiredVal);
-        for (const hw of hWs) {
-          if (hw.start <= inT && inT < hw.end) {
-            const item = {
-              emp,
-              tier: 'Tier 3 (Hired AV)',
-              tierLabel: 'Hired AV' + rolloverNote,
-              tierNum: 3,
-              matchLabel: 'Hired AV: ' + hiredVal + rolloverNote,
-              currentH,
-              projectedH: currentH + shHours,
-              willOvertime: isOvertimeAssignment,
-              isOvertime: isOvertimeAssignment,
-              isBillableOT: isBillableShiftOT,
-              isThroughAndThrough,
-              isOver45: isOver45h,
-              otReasons: otReasons,
-              otApprovals: approvals,
-              projectedDayHours: dayProjectedHours,
-              dailyCap: maxDailyCap,
-              projectedDaysWorked: projectedDaysWorked,
-              effectiveLimit: effLimit,
-              isRollover: isRolloverSamePost,
-              priorityRank: (currentH < 20.0 ? 5 : 6),
-              hasNotes: hasNotes,
-              notesText: officerNotesText
-            };
-            tier3.push(item);
-            if (hasNotes) tierNotes.push(item);
-            allMatchesMap[eid] = item;
-            break;
-          }
-        }
+        const item = {
+          emp,
+          tier: tierConfig.tier,
+          tierLabel: availCheck.matchedTier + rolloverNote,
+          tierNum: availCheck.tierNum,
+          matchLabel: availCheck.matchedTier + ': ' + availCheck.exactCellQuote + rolloverNote,
+          availabilityProof: availCheck,
+          currentH,
+          projectedH: currentH + shHours,
+          willOvertime: isOvertimeAssignment,
+          isOvertime: isOvertimeAssignment,
+          isBillableOT: isBillableShiftOT,
+          isThroughAndThrough,
+          isOver45: isOver45h,
+          otReasons: otReasons,
+          otApprovals: approvals,
+          projectedDayHours: dayProjectedHours,
+          dailyCap: maxDailyCap,
+          projectedDaysWorked: projectedDaysWorked,
+          effectiveLimit: effLimit,
+          isRollover: isRolloverSamePost,
+          priorityRank: currentH < 20.0 ? tierConfig.baseRank : tierConfig.baseRank + 1,
+          hasNotes: hasNotes,
+          notesText: officerNotesText
+        };
+        tierConfig.bucket.push(item);
+        if (hasNotes) tierNotes.push(item);
+        allMatchesMap[eid] = item;
       });
 
       // Strict Sorting: Non-Overtime Specialists ALWAYS come FIRST before Overtime candidates
@@ -6474,16 +6643,11 @@
       }
       const openShifts = state.shifts.filter(s => s.isOpen && !s.assignedEmployee && !isShiftBlackedOut(s) && s.workDateNorm === dt && isFillablePostDescription(s.postDesc, s.jobNumber));
       const dInfo = emp.daily[dt] || {};
-      const existingShifts = (state.empDayWorkingShifts && state.empDayWorkingShifts[emp.eid] && state.empDayWorkingShifts[emp.eid][dt]) || [];
-
-      if (['Dedication', 'TOR', 'Not Available', 'Opt Out'].includes(dInfo.p1)) {
+      if (getDailyCellHardBlock(dInfo)) {
         return { tier1: 0, tier2: 0, tier3: 0, total: 0 };
       }
 
       let t1 = 0, t2 = 0, t3 = 0;
-      const p1W = parseTimeWindow(dInfo.p1);
-      const p2W = parseTimeWindow(dInfo.p2);
-      const hWs = parseHiredWindows(dInfo.hired);
       const allScheduledShifts = getEmployeeAllScheduledShifts(emp.eid);
 
       openShifts.forEach(s => {
@@ -6492,8 +6656,8 @@
         // Seniority restriction for BRE shifts (JC 235144 / 267588): SEN <90d or WW Bottom 75 fallback
         if (isEmployeeBreRestricted(emp, s.workDateNorm) && isBreShift(s)) return;
 
-        // Overlap check across all scheduled shifts
-        if (allScheduledShifts.some(es => shiftsOverlap(es, s))) return;
+        // Overlap & 8h minimum rest check across all scheduled shifts
+        if (allScheduledShifts.some(es => shiftsOverlap(es, s) || getShiftsRestGap(es, s) < 8.0)) return;
 
         // 0000-2359 Calendar-Day cap & Non-billable OT check (scoped to shift start time frame)
         const shiftApprovals = getEmployeeOTApprovals(emp.eid, s);
@@ -6502,19 +6666,13 @@
 
         // Weekly hours check (allows >45h if company overtime is approved for this shift's time frame)
         const effLimit = getEmployeeEffectiveLimit(emp, s);
-        if (emp.actualHours + s.countedHours > effLimit + 0.01) return;
+        if (getEmployeeWeekHours(emp.eid, dt) + s.countedHours > effLimit + 0.01) return;
 
-        const inT = s.inTimeHours;
-        if (p1W && p1W.start <= inT && inT < p1W.end) t1++;
-        else if (p2W && p2W.start <= inT && inT < p2W.end) t2++;
-        else {
-          for (const hw of hWs) {
-            if (hw.start <= inT && inT < hw.end) {
-              t3++;
-              break;
-            }
-          }
-        }
+        const availCheck = evaluateEmployeeAvailabilityForShift(emp, s);
+        if (!availCheck.isAvailable) return;
+        if (availCheck.tierNum === 1) t1++;
+        else if (availCheck.tierNum === 2) t2++;
+        else if (availCheck.tierNum === 3) t3++;
       });
 
       const total = state.avoidHiredAV ? (t1 + t2) : (t1 + t2 + t3);
@@ -6561,7 +6719,20 @@
         return;
       }
 
-      const empDates = state.empWorkingDates[emp.eid] || new Set();
+      const dInfo = emp.daily[dt] || {};
+      const cellHardBlock = getDailyCellHardBlock(dInfo);
+      if (cellHardBlock) {
+        listContainer.innerHTML = `
+          <div class="p-6 bg-rose-50 border border-rose-200 rounded-xl text-center">
+            <div class="text-rose-800 font-bold text-sm mb-1">Specialist Unavailable on ${escapeHtml(dt)}</div>
+            <p class="text-rose-700 text-xs">${escapeHtml(emp.name)} is blocked by <strong>${escapeHtml(cellHardBlock.field)}</strong>: <code class="px-1.5 py-0.5 rounded bg-rose-100 border border-rose-300 font-mono">"${escapeHtml(cellHardBlock.cellValue)}"</code> (${escapeHtml(cellHardBlock.reason)}).</p>
+          </div>
+        `;
+        modal.classList.remove('hidden');
+        return;
+      }
+
+      const empDates = getEmployeeWeekWorkingDates(emp.eid, dt);
       const isWorkingOnDate = empDates.has(dt);
       const projDays = isWorkingOnDate ? empDates.size : empDates.size + 1;
       const approvals = getEmployeeOTApprovals(emp.eid);
@@ -6599,13 +6770,8 @@
       }
 
       const openShifts = state.shifts.filter(s => s.isOpen && !s.assignedEmployee && !isShiftBlackedOut(s) && s.workDateNorm === dt && isFillablePostDescription(s.postDesc, s.jobNumber));
-      const dInfo = emp.daily[dt] || {};
       const existingShifts = (state.empDayWorkingShifts && state.empDayWorkingShifts[emp.eid] && state.empDayWorkingShifts[emp.eid][dt]) || [];
       const dayExistingHours = existingShifts.reduce((acc, es) => acc + es.countedHours, 0.0);
-
-      const p1W = parseTimeWindow(dInfo.p1);
-      const p2W = parseTimeWindow(dInfo.p2);
-      const hWs = parseHiredWindows(dInfo.hired);
 
       const t1Shifts = [];
       const t2Shifts = [];
@@ -6686,19 +6852,15 @@
 
         const isSamePostAll = dailyImpact.hasExistingOnAnyTouchedDay && dailyImpact.isSamePostAll;
         const rolloverTag = isSamePostAll ? ' [Same-Post Rollover]' : (dailyImpact.hasExistingOnAnyTouchedDay ? ' [Split Shift &le;8h]' : '');
-        const inT = s.inTimeHours;
+        const availCheck = evaluateEmployeeAvailabilityForShift(emp, s);
+        if (!availCheck.isAvailable) return;
 
-        if (p1W && p1W.start <= inT && inT < p1W.end) {
-          t1Shifts.push({ shift: s, label: '1st Choice: ' + dInfo.p1 + rolloverTag, isRollover: isSamePostAll });
-        } else if (p2W && p2W.start <= inT && inT < p2W.end) {
-          t2Shifts.push({ shift: s, label: '2nd Choice: ' + dInfo.p2 + rolloverTag, isRollover: isSamePostAll });
-        } else {
-          for (const hw of hWs) {
-            if (hw.start <= inT && inT < hw.end) {
-              t3Shifts.push({ shift: s, label: 'Hired AV: ' + dInfo.hired + rolloverTag, isRollover: isSamePostAll });
-              break;
-            }
-          }
+        if (availCheck.tierNum === 1) {
+          t1Shifts.push({ shift: s, label: '1st Choice: ' + availCheck.exactCellQuote + rolloverTag, isRollover: isSamePostAll });
+        } else if (availCheck.tierNum === 2) {
+          t2Shifts.push({ shift: s, label: '2nd Choice: ' + availCheck.exactCellQuote + rolloverTag, isRollover: isSamePostAll });
+        } else if (availCheck.tierNum === 3) {
+          t3Shifts.push({ shift: s, label: 'Hired AV: ' + availCheck.exactCellQuote + rolloverTag, isRollover: isSamePostAll });
         }
       });
 
@@ -6852,6 +7014,13 @@
         return;
       }
 
+      // Strict Working Weeks Availability Guard: never assign outside WW availability!
+      const availCheck = evaluateEmployeeAvailabilityForShift(employee, shift);
+      if (!availCheck.isAvailable) {
+        alert(`Cannot assign shift: ${employee.name} is NOT available for ${shift.workDateNorm} ${shift.inTime}-${shift.outTime}.\n\nReason: ${availCheck.blockReason}`);
+        return;
+      }
+
       // Safety conflict guard: Check physical overlap and rest turnaround against all scheduled shifts (EMP & PPA)
       const allScheduledShifts = getEmployeeAllScheduledShifts(employee.eid);
       for (const es of allScheduledShifts) {
@@ -6878,6 +7047,7 @@
 
       shift.assignedEmployee = employee;
       shift.assignedTier = tierLabel;
+      shift.availabilityProof = availCheck;
       shift.isOpen = false;
 
       const approvals = getEmployeeOTApprovals(employee.eid, shift);
@@ -6915,6 +7085,7 @@
         shiftIdVal: shift.shiftId,
         scheduleDetailsId: shift.scheduleDetailsId,
         tier: tierLabel,
+        availabilityProof: availCheck,
         isOvertime: isOT,
         isBillableOT: isBillableOT,
         isThroughAndThrough: isThroughAndThrough,
@@ -8331,13 +8502,9 @@
           // 1b. Seniority Restriction for BRE Shifts (JC 235144 or 267588): SEN <90d or WW Bottom 75 fallback
           if (isBreShift(shift) && isEmployeeBreRestricted(emp, dt)) return;
 
-          // 2. Cell Hard Locks: Dedication, TOR, Not Available, Opt Out
-          const dInfo = emp.daily[dt] || {};
-          const p1Val = (dInfo.p1 || '').trim();
-          const p2Val = (dInfo.p2 || '').trim();
-          const hiredVal = (dInfo.hired || '').trim();
-          const blockPhrases = ['Dedication', 'TOR', 'Not Available', 'Opt Out'];
-          if (blockPhrases.includes(p1Val) || blockPhrases.includes(p2Val) || blockPhrases.includes(hiredVal)) {
+          // 2. Daily Availability & Hard Locks (Unified Single Source of Truth)
+          const availCheck = evaluateEmployeeAvailabilityForShift(emp, shift);
+          if (!availCheck.isAvailable) {
             return;
           }
 
@@ -8418,6 +8585,7 @@
 
           const candInfo = {
             emp,
+            availabilityProof: availCheck,
             currentHours: curH,
             effLimit,
             restBufferLabel,
@@ -8434,9 +8602,8 @@
             projectedDaysWorked
           };
 
-          // 8. Place into Priority Buckets
-          const p1W = parseTimeWindow(p1Val);
-          if (p1W && p1W.start <= inT && inT < p1W.end) {
+          // 8. Place into Priority Buckets using unified availability match
+          if (availCheck.tierNum === 1) {
             if (!isOvertimeAssignment) {
               if (curH < 20.0) {
                 p1.push({ ...candInfo, tier: 'Priority 1: 1st Choice (<20h)', priorityRank: 1 });
@@ -8452,11 +8619,7 @@
             } else {
               otOver45_P1.push({ ...candInfo, tier: 'Priority 13: Approved OT • 1st Choice (>45h Week)', priorityRank: 13 });
             }
-            return;
-          }
-
-          const p2W = parseTimeWindow(p2Val);
-          if (p2W && p2W.start <= inT && inT < p2W.end) {
+          } else if (availCheck.tierNum === 2) {
             if (!isOvertimeAssignment) {
               if (curH < 20.0) {
                 p3.push({ ...candInfo, tier: 'Priority 3: 2nd Choice (<20h)', priorityRank: 3 });
@@ -8472,28 +8635,21 @@
             } else {
               otOver45_P2.push({ ...candInfo, tier: 'Priority 14: Approved OT • 2nd Choice (>45h Week)', priorityRank: 14 });
             }
-            return;
-          }
-
-          const hWs = parseHiredWindows(hiredVal);
-          for (const hw of hWs) {
-            if (hw.start <= inT && inT < hw.end) {
-              if (!isOvertimeAssignment) {
-                if (curH < 20.0) {
-                  p5.push({ ...candInfo, tier: 'Priority 5: Hired AV (<20h)', priorityRank: 5 });
-                } else {
-                  p6.push({ ...candInfo, tier: 'Priority 6: Hired AV (≥20h)', priorityRank: 6 });
-                }
-              } else if (!isOver45h) {
-                if (curH < 40.0) {
-                  otP5.push({ ...candInfo, tier: 'Priority 11: Approved OT • Hired AV (<40h, ≤45h)', priorityRank: 11 });
-                } else {
-                  otP6.push({ ...candInfo, tier: 'Priority 12: Approved OT • Hired AV (≥40h, ≤45h)', priorityRank: 12 });
-                }
+          } else if (availCheck.tierNum === 3) {
+            if (!isOvertimeAssignment) {
+              if (curH < 20.0) {
+                p5.push({ ...candInfo, tier: 'Priority 5: Hired AV (<20h)', priorityRank: 5 });
               } else {
-                otOver45_P3.push({ ...candInfo, tier: 'Priority 15: Approved OT • Hired AV (>45h Week)', priorityRank: 15 });
+                p6.push({ ...candInfo, tier: 'Priority 6: Hired AV (≥20h)', priorityRank: 6 });
               }
-              break;
+            } else if (!isOver45h) {
+              if (curH < 40.0) {
+                otP5.push({ ...candInfo, tier: 'Priority 11: Approved OT • Hired AV (<40h, ≤45h)', priorityRank: 11 });
+              } else {
+                otP6.push({ ...candInfo, tier: 'Priority 12: Approved OT • Hired AV (≥40h, ≤45h)', priorityRank: 12 });
+              }
+            } else {
+              otOver45_P3.push({ ...candInfo, tier: 'Priority 15: Approved OT • Hired AV (>45h Week)', priorityRank: 15 });
             }
           }
         });
@@ -8562,6 +8718,7 @@
             shift,
             employee: best.emp,
             tier: best.tier,
+            availabilityProof: best.availabilityProof,
             priorityRank: best.priorityRank,
             oldHours: best.currentHours,
             newHours: simWeeklyHours[best.emp.eid][wkKey],
@@ -8675,6 +8832,15 @@
                 ${p.dailyCap ? `<span class="text-slate-600 font-sans font-semibold">&bull; Day total: ${p.projectedDayHours.toFixed(1)}h / max ${p.dailyCap}h</span>` : ''}
                 ${p.projectedDaysWorked ? `<span class="text-slate-600 font-sans font-semibold">&bull; Working day #${p.projectedDaysWorked}</span>` : ''}
               </div>
+              ${p.availabilityProof && p.availabilityProof.isAvailable ? `
+                <div class="mt-1 inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-sky-50 border border-sky-200 text-[10px] text-sky-950 font-sans">
+                  <span class="font-bold text-sky-800">${escapeHtml(p.availabilityProof.sourceField)}:</span>
+                  <code class="px-1 py-0.2 rounded bg-white border border-sky-200 font-mono font-bold">"${escapeHtml(p.availabilityProof.exactCellQuote)}"</code>
+                  <span class="font-mono text-slate-600">(${escapeHtml(p.availabilityProof.shiftStartText)} &isin; ${escapeHtml(p.availabilityProof.parsedWindowText)})</span>
+                  <span class="text-slate-400">&bull;</span>
+                  <span class="text-slate-500">${escapeHtml((p.availabilityProof.wwFileName || 'WW CSV').replace(/^Permanent Preferred Availability\(\s*Working Weeks\)\s*-\s*/i, ''))}${p.availabilityProof.wwRowNum ? ` R${p.availabilityProof.wwRowNum}` : ''}</span>
+                </div>
+              ` : ''}
             </div>
             <div class="flex items-center gap-3 shrink-0">
               <div class="text-right font-mono text-[11px]">
@@ -8972,6 +9138,14 @@
       renderWinTeamTable();
     }
 
+    function getAssignmentAvailabilityProof(sa) {
+      if (sa && sa.availabilityProof) return sa.availabilityProof;
+      const emp = (state.employees || []).find(e => e.eid === sa.eid);
+      const shift = (state.shifts || []).find(s => s.id === sa.shiftId) || sa;
+      if (emp) return evaluateEmployeeAvailabilityForShift(emp, shift);
+      return null;
+    }
+
     function renderWinTeamTable() {
       const tbody = document.getElementById('winteamTableBody');
       const countBadge = document.getElementById('winteamAssignedBadge');
@@ -9074,7 +9248,7 @@
         state.winteamFilteredAssignments = [];
         tbody.innerHTML = `
           <tr>
-            <td colspan="12" class="p-8 text-center text-slate-400 font-sans">
+            <td colspan="13" class="p-8 text-center text-slate-400 font-sans">
               No shifts assigned in this session yet. As you assign shifts on the Working Weeks grid or Shift-First view, they appear here for entry into WinTeam.
             </td>
           </tr>
@@ -9121,7 +9295,7 @@
         const filterDesc = activeFilters.length > 0 ? activeFilters.join(' + ') : 'Current filter';
         tbody.innerHTML = `
           <tr>
-            <td colspan="12" class="p-8 text-center text-slate-400 font-sans">
+            <td colspan="13" class="p-8 text-center text-slate-400 font-sans">
               No assignments match the selected filter (${filterDesc}).
             </td>
           </tr>
@@ -9143,7 +9317,7 @@
 
           html += `
             <tr class="bg-slate-100/95 text-slate-800 font-bold border-t-2 border-b border-slate-200">
-              <td colspan="12" class="py-2 px-3">
+              <td colspan="13" class="py-2 px-3">
                 <div class="flex items-center justify-between text-xs font-sans">
                   <div class="flex items-center gap-2">
                     <span class="inline-flex items-center justify-center w-5 h-5 rounded bg-blue-100 text-blue-700 font-bold">
@@ -9186,6 +9360,21 @@
         }
 
         const rowBg = sa.doneInWinTeam ? 'bg-emerald-50/40 line-through text-slate-400' : `${meta.hoverBg}`;
+        const proof = getAssignmentAvailabilityProof(sa);
+        const proofTierBadge = proof && proof.isAvailable
+          ? (proof.tierNum === 1
+            ? 'bg-blue-100 text-blue-900 border-blue-300'
+            : (proof.tierNum === 2
+              ? 'bg-amber-100 text-amber-900 border-amber-300'
+              : 'bg-indigo-100 text-indigo-900 border-indigo-300'))
+          : 'bg-rose-100 text-rose-900 border-rose-300';
+        const proofTooltip = proof
+          ? [
+              proof.summaryLine,
+              `Source: ${proof.wwFileName || 'WW CSV'}${proof.wwRowNum ? ` (Row ${proof.wwRowNum})` : ''} • ${proof.wwDateHeader || sa.workDateNorm} • ${proof.sourceField || 'N/A'}`,
+              `Daily Cells — 1st: "${proof.allDayCells.p1 || '—'}" | 2nd: "${proof.allDayCells.p2 || '—'}" | Hired AV: "${proof.allDayCells.hired || '—'}"`
+            ].join('\n')
+          : 'No availability proof recorded';
 
         html += `
           <tr class="${rowBg} ${meta.rowBorderCls} transition-colors border-b border-slate-100">
@@ -9217,6 +9406,32 @@
               </div>
             </td>
             <td class="p-2 text-[11px] font-sans font-medium text-amber-950 bg-amber-50/70 border-l border-r border-amber-200 max-w-[150px] truncate" title="${escapeHtml(sa.wwNotes || 'None')}">${escapeHtml(sa.wwNotes || 'None')}</td>
+            <td class="p-2 text-[11px] font-sans bg-sky-50/60 border-r border-sky-200 min-w-[230px] max-w-[290px]" title="${escapeHtml(proofTooltip)}">
+              ${proof ? (proof.isAvailable ? `
+                <div class="flex flex-col gap-0.5 leading-tight">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9.5px] font-black border ${proofTierBadge}">
+                      <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                      <span>${escapeHtml(proof.sourceField || proof.matchedTier)}</span>
+                    </span>
+                    <code class="px-1.5 py-0.5 rounded bg-white border border-sky-300 text-sky-950 font-mono font-bold text-[10.5px]">"${escapeHtml(proof.exactCellQuote)}"</code>
+                  </div>
+                  <div class="text-[10px] text-slate-700 font-mono">
+                    Shift <strong>${escapeHtml(proof.shiftStartText)}</strong> &isin; ${escapeHtml(proof.parsedWindowText)}
+                  </div>
+                  <div class="text-[9.5px] text-slate-500 truncate" title="${escapeHtml(`${proof.wwFileName || 'WW CSV'}${proof.wwRowNum ? ` • Row ${proof.wwRowNum}` : ''} • ${proof.wwDateHeader || sa.workDateNorm}`)}">
+                    Src: ${escapeHtml((proof.wwFileName || 'WW CSV').replace(/^Permanent Preferred Availability\(\s*Working Weeks\)\s*-\s*/i, ''))}${proof.wwRowNum ? ` • R${proof.wwRowNum}` : ''} • ${escapeHtml(proof.wwDateHeader || sa.workDateNorm)}
+                  </div>
+                </div>
+              ` : `
+                <div class="flex flex-col gap-0.5 leading-tight text-rose-900">
+                  <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9.5px] font-black border ${proofTierBadge} w-fit">
+                    ${svgIcon('warning', 'w-2.5 h-2.5')} UNVERIFIED
+                  </span>
+                  <div class="text-[10px] font-semibold">${escapeHtml(proof.blockReason || 'Outside WW availability')}</div>
+                </div>
+              `) : `<span class="text-slate-400 italic text-[10px]">No WW proof</span>`}
+            </td>
             <td class="p-2 whitespace-nowrap"><span class="font-semibold text-slate-700">${sa.workDateNorm}</span></td>
             <td class="p-2 whitespace-nowrap font-bold text-slate-800"><span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-200/60">${sa.inTime} - ${sa.outTime}</span></td>
             <td class="p-2 font-bold text-slate-800">${sa.countedHours.toFixed(2)}</td>
@@ -9348,15 +9563,22 @@
         showToast('No assignments to copy.');
         return;
       }
-      const headers = ['EID', 'Specialist Name', 'WW Notes', 'Work Date', 'In Time', 'Out Time', 'Hours', 'Expected OT', 'OT Causes', 'Job Number', 'Schedule Details ID', 'Post Description', 'Match Tier'];
+      const headers = ['EID', 'Specialist Name', 'WW Notes', 'Availability Proof', 'Exact Cell Quote', 'Source Citation', 'Work Date', 'In Time', 'Out Time', 'Hours', 'Expected OT', 'OT Causes', 'Job Number', 'Schedule Details ID', 'Post Description', 'Match Tier'];
       const rows = state.sessionAssignments.map(sa => {
         const audit = getWinTeamOTAudit(sa);
+        const proof = getAssignmentAvailabilityProof(sa);
+        const proofSummary = proof ? proof.summaryLine : 'None';
+        const proofQuote = proof ? `"${proof.exactCellQuote || ''}"` : '';
+        const proofSource = proof ? `${proof.wwFileName || 'WW CSV'}${proof.wwRowNum ? ` Row ${proof.wwRowNum}` : ''} | ${proof.wwDateHeader || sa.workDateNorm} | ${proof.sourceField || 'N/A'}` : '';
         const otSummary = audit.hasExpectedOT ? `YES (+${audit.expectedOTHours.toFixed(1)}h)` : 'NO (Regular)';
         const otCausesStr = audit.causes.map(c => `${c.label}: ${c.detail}`).join('; ') || 'None';
         return [
           sa.eid,
           sa.name,
           (sa.wwNotes || 'None').replace(/\r?\n/g, ' '),
+          proofSummary,
+          proofQuote,
+          proofSource,
           sa.workDateNorm,
           sa.inTime,
           sa.outTime,
@@ -9585,16 +9807,23 @@
         showToast('No assignments in session to export.');
         return;
       }
-      const headers = ['EID', 'Specialist Name', 'WW Notes', 'WorkDate', 'InTime', 'OutTime', 'CountedHours', 'ExpectedOT', 'OTCauses', 'JobNumber', 'ScheduleDetailsID', 'JobDescription', 'PostDescription', 'MatchTier', 'Timestamp'];
+      const headers = ['EID', 'Specialist Name', 'WW Notes', 'AvailabilityProof', 'ExactCellQuote', 'SourceCitation', 'WorkDate', 'InTime', 'OutTime', 'CountedHours', 'ExpectedOT', 'OTCauses', 'JobNumber', 'ScheduleDetailsID', 'JobDescription', 'PostDescription', 'MatchTier', 'Timestamp'];
       const csvRows = [headers.join(',')];
       state.sessionAssignments.forEach(sa => {
         const audit = getWinTeamOTAudit(sa);
+        const proof = getAssignmentAvailabilityProof(sa);
+        const proofSummary = proof ? proof.summaryLine : 'None';
+        const proofQuote = proof ? proof.exactCellQuote || '' : '';
+        const proofSource = proof ? `${proof.wwFileName || 'WW CSV'}${proof.wwRowNum ? ` Row ${proof.wwRowNum}` : ''} | ${proof.wwDateHeader || sa.workDateNorm} | ${proof.sourceField || 'N/A'}` : '';
         const otSummary = audit.hasExpectedOT ? `YES (+${audit.expectedOTHours.toFixed(1)}h)` : 'NO';
         const otCausesStr = audit.causes.map(c => `${c.label}: ${c.detail}`).join('; ') || 'None';
         csvRows.push([
           sa.eid,
           `"${sa.name.replace(/"/g, '""')}"`,
           `"${(sa.wwNotes || 'None').replace(/"/g, '""').replace(/\r?\n/g, ' ')}"`,
+          `"${proofSummary.replace(/"/g, '""')}"`,
+          `"${proofQuote.replace(/"/g, '""')}"`,
+          `"${proofSource.replace(/"/g, '""')}"`,
           sa.workDateNorm,
           sa.inTime,
           sa.outTime,
