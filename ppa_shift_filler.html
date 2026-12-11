@@ -3719,6 +3719,23 @@
       return true;
     }
 
+    function getWWDateSet() {
+      const wwDatesSet = new Set();
+      (state.wwFiles || []).forEach(wf => (wf.dates || []).forEach(dt => wwDatesSet.add(dt)));
+      return wwDatesSet;
+    }
+
+    function isDateCoveredByWW(dateNorm) {
+      if (!state.wwFiles || state.wwFiles.length === 0) return true;
+      if (!dateNorm) return false;
+      return state.wwFiles.some(wf => Array.isArray(wf.dates) && wf.dates.includes(dateNorm));
+    }
+
+    function isFillableShift(shift) {
+      if (!shift) return false;
+      return isFillablePostDescription(shift.postDesc, shift.jobNumber) && isDateCoveredByWW(shift.workDateNorm);
+    }
+
     // --- BRE (BREAK RELIEF) SHIFT & WORKING WEEKS SENIORITY LOGIC ---
     // BRE shifts are anything under Job Code (JC) 235144 or 267588:
     // - 235144: Apple - SCV SOR Break Relief
@@ -4193,8 +4210,12 @@
         const eParts = torEndStr.split('/');
         const eM = parseInt(eParts[0], 10);
         const eD = parseInt(eParts[1], 10);
-        const eY = eParts[2] ? parseInt(eParts[2], 10) : parseInt(defaultYear, 10);
-        const endTime = new Date(eY, eM - 1, eD).getTime();
+        let eY = eParts[2] ? (eParts[2].length === 2 ? 2000 + parseInt(eParts[2], 10) : parseInt(eParts[2], 10)) : parseInt(defaultYear, 10);
+        let endTime = new Date(eY, eM - 1, eD).getTime();
+        if (eParts.length < 3 && endTime < startTime) {
+          eY = sY + 1;
+          endTime = new Date(eY, eM - 1, eD).getTime();
+        }
 
         return targetTime >= startTime && targetTime <= endTime;
       } catch (e) {
@@ -4599,7 +4620,7 @@
       const bPPA = document.getElementById('badgeStatusPPA');
       const stPPA = document.getElementById('uploadStatusPPA');
       const ppaLoaded = state.shifts && state.shifts.length > 0;
-      const openCount = ppaLoaded ? state.shifts.filter(s => s.isOpen && !s.assignedEmployee && isFillablePostDescription(s.postDesc, s.jobNumber)).length : 0;
+      const openCount = ppaLoaded ? state.shifts.filter(s => s.isOpen && !s.assignedEmployee && isFillableShift(s)).length : 0;
       
       if (bPPA) {
         if (ppaLoaded) {
@@ -4727,9 +4748,8 @@
       const empLoaded = Boolean(state.filesStatus.emp && state.filesStatus.emp.loaded);
       const wwLoaded = Boolean(state.wwFiles && state.wwFiles.length > 0);
 
-      // Dates present in WW files
-      const wwDatesSet = new Set();
-      (state.wwFiles || []).forEach(wf => (wf.dates || []).forEach(dt => wwDatesSet.add(dt)));
+      // Dates present in WW files (WW is the authoritative date range rule)
+      const wwDatesSet = getWWDateSet();
       const wwDates = sortDatesList(Array.from(wwDatesSet));
 
       // Dates present in EMP for WW employees (state.empReportRecords is already filtered to WW employees)
@@ -4738,43 +4758,38 @@
         if (r.workDateNorm) empCoveredDates.add(r.workDateNorm);
       });
 
-      // Dates being scheduled in PPA
+      // Fillable PPA dates (used only as fallback info when WW is not loaded yet)
       const ppaDatesSet = new Set();
       (state.shifts || []).forEach(s => {
         if (s.workDateNorm && isFillablePostDescription(s.postDesc, s.jobNumber)) ppaDatesSet.add(s.workDateNorm);
       });
       const ppaDates = sortDatesList(Array.from(ppaDatesSet));
+      const ppaFillableInWWCount = (state.shifts || []).filter(s => s.isOpen && !s.assignedEmployee && isFillableShift(s)).length;
 
       if (empLoaded && state.empRawRowCount > 0 && state.empReportRecords.length === 0 && wwLoaded) {
         errors.push(`EMP.csv had ${state.empRawRowCount} shift rows, but 0 matched any specialist in Working Weeks. Verify the correct EMP.csv was uploaded.`);
       }
 
-      if (ppaLoaded && ppaDates.length > 0) {
-        if (!wwLoaded) {
+      if (wwLoaded && wwDates.length > 0) {
+        // WW is the rule for date integrity: EMP.csv must cover all WW days.
+        // PPA or EMP shifts falling outside WW dates are ignored/not filled and do not trigger date warnings.
+        if (!empLoaded) {
+          warnings.push(`EMP.csv Master Schedule not loaded. Specialists working outside contracts cannot be checked for conflicts until EMP.csv is uploaded.`);
+        } else {
+          const wwMissingEmp = wwDates.filter(dt => !empCoveredDates.has(dt));
+          if (wwMissingEmp.length > 0) {
+            warnings.push(`EMP.csv Coverage Gap: No shifts found in EMP.csv for any Working Weeks specialist on ${wwMissingEmp.join(', ')}. Upload EMP.csv covering all ${wwDates.length} Working Weeks day(s) to prevent double-booking or <8h turnarounds.`);
+          }
+        }
+      } else if (ppaLoaded) {
+        if (ppaDates.length > 0) {
           warnings.push(`Working Weeks (WW) CSV not loaded for scheduling days (${ppaDates[0]} – ${ppaDates[ppaDates.length - 1]}). Availability, TOR, LOA, and dedications cannot be checked.`);
         } else {
-          const ppaMissingWW = ppaDates.filter(dt => !wwDatesSet.has(dt));
-          if (ppaMissingWW.length > 0) {
-            warnings.push(`Missing Working Weeks (WW) file for scheduling day(s): ${ppaMissingWW.join(', ')}. Upload the WW CSV(s) covering those weeks to avoid scheduling outside availability.`);
-          }
+          warnings.push(`Working Weeks (WW) CSV not loaded. Availability, TOR, LOA, and dedications cannot be checked.`);
         }
-
         if (!empLoaded) {
           warnings.push(`EMP.csv Master Schedule not loaded. Outside-contract shifts and <8h turnarounds cannot be checked.`);
-        } else {
-          const ppaMissingEMP = ppaDates.filter(dt => !empCoveredDates.has(dt));
-          if (ppaMissingEMP.length > 0) {
-            warnings.push(`Missing EMP.csv shifts for scheduling day(s): ${ppaMissingEMP.join(', ')}. Upload EMP.csv covering all scheduling days to prevent double-booking or <8h turnarounds.`);
-          }
         }
-      } else if (wwLoaded && empLoaded) {
-        // When PPA has not been loaded yet (or has 0 fillable shifts), check WW dates against EMP
-        const wwMissingEmp = wwDates.filter(dt => !empCoveredDates.has(dt));
-        if (wwMissingEmp.length > 0) {
-          warnings.push(`EMP.csv Coverage Gap: No shifts found in EMP.csv for any Working Weeks specialist on ${wwMissingEmp.join(', ')}. Scheduling on these days risks <8h turnarounds or double-bookings.`);
-        }
-      } else if (wwLoaded && !empLoaded) {
-        warnings.push(`EMP.csv Master Schedule not loaded. Specialists working outside contracts cannot be checked for conflicts until EMP.csv is uploaded.`);
       }
 
       // Render in Upload Modal
@@ -4795,9 +4810,9 @@
         } else if (ppaLoaded && empLoaded && wwLoaded) {
           modalBox.classList.remove('hidden');
           modalBox.className = 'rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-xs text-emerald-900 flex items-center gap-2';
-          const coverageText = ppaDates.length > 0
-            ? `All files validated: WW (${state.wwFiles.length} week${state.wwFiles.length > 1 ? 's' : ''}) and EMP.csv cover all ${ppaDates.length} scheduling day(s) (${ppaDates[0]} – ${ppaDates[ppaDates.length - 1]}).`
-            : `All files validated: PPA.csv (0 fillable open shifts), WW (${state.wwFiles.length} week${state.wwFiles.length > 1 ? 's' : ''}), and EMP.csv loaded.`;
+          const coverageText = wwDates.length > 0
+            ? `All files validated: WW (${state.wwFiles.length} week${state.wwFiles.length > 1 ? 's' : ''}) and EMP.csv cover all ${wwDates.length} Working Weeks day(s) (${wwDates[0]} – ${wwDates[wwDates.length - 1]})${ppaFillableInWWCount === 0 ? ' • 0 fillable open PPA shifts in WW range' : ''}.`
+            : `All files validated: PPA.csv, WW (${state.wwFiles.length} week${state.wwFiles.length > 1 ? 's' : ''}), and EMP.csv loaded.`;
           modalBox.innerHTML = `
             <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
             <span class="font-semibold">${escapeHtml(coverageText)}</span>
@@ -5174,6 +5189,7 @@
         if (noteLower.includes('loa') || noteLower.includes('leave of absence')) tags.push({ text: 'Leave of Absence (LOA)', cls: 'bg-amber-100 text-amber-800 border-amber-200' });
         if (noteLower.includes('tor')) tags.push({ text: 'Time Off Request (TOR)', cls: 'bg-rose-100 text-rose-800 border-rose-200' });
         if (noteLower.includes('mvr')) tags.push({ text: 'MVR', cls: 'bg-rose-100 text-rose-800 border-rose-300' });
+        if (/\bdl\s*exp/i.test(notes)) tags.push({ text: 'DL Expired', cls: 'bg-amber-100 text-amber-800 border-amber-300' });
         if (noteLower.includes('inactive') || noteLower.includes('incative')) tags.push({ text: 'Inactive', cls: 'bg-slate-200 text-slate-800 border-slate-300' });
         if (noteLower.includes('transfer')) tags.push({ text: 'Transferred', cls: 'bg-amber-100 text-amber-800 border-amber-300' });
         if (noteLower.includes('cpr')) tags.push({ text: 'CPR Certified', cls: 'bg-rose-100 text-rose-800 border-rose-200' });
@@ -5633,7 +5649,7 @@
         loaded: true,
         filename: append && state.filesStatus.ppa && state.filesStatus.ppa.filename ? `${state.filesStatus.ppa.filename}, ${fileName}` : fileName,
         count: state.shifts.length,
-        openCount: state.shifts.filter(s => s.isOpen && isFillablePostDescription(s.postDesc, s.jobNumber)).length
+        openCount: state.shifts.filter(s => s.isOpen && isFillableShift(s)).length
       };
       return true;
     }
@@ -6256,7 +6272,7 @@
     // --- POPULATE STICKY SHIFT LINKER DROPDOWN ---
     function populateLinkingShiftDropdown() {
       const select = document.getElementById('selectLinkingShift');
-      const openShifts = state.shifts.filter(s => s.isOpen && !s.assignedEmployee && !isShiftBlackedOut(s) && isFillablePostDescription(s.postDesc, s.jobNumber));
+      const openShifts = state.shifts.filter(s => s.isOpen && !s.assignedEmployee && !isShiftBlackedOut(s) && isFillableShift(s));
 
       let html = `<option value="">-- Pick an Open Shift to highlight best matching specialists on the grid (${openShifts.length} open) --</option>`;
 
@@ -6394,7 +6410,7 @@
         return;
       }
 
-      document.getElementById('gridFooterSummary').innerHTML = `Showing <strong>${list.length}</strong> of <strong>${state.employees.length}</strong> specialists &bull; <strong class="text-emerald-700">EMP Schedule Law:</strong> Authoritative &bull; <strong class="text-blue-700">WW:</strong> Pure Availability &bull; Target: &lt;45.0 Hours/Week &bull; <strong>${state.shifts.filter(s => s.isOpen && !s.assignedEmployee).length}</strong> open PPA shifts remaining to fill`;
+      document.getElementById('gridFooterSummary').innerHTML = `Showing <strong>${list.length}</strong> of <strong>${state.employees.length}</strong> specialists &bull; <strong class="text-emerald-700">EMP Schedule Law:</strong> Authoritative &bull; <strong class="text-blue-700">WW:</strong> Pure Availability &bull; Target: &lt;45.0 Hours/Week &bull; <strong>${state.shifts.filter(s => s.isOpen && !s.assignedEmployee && isDateCoveredByWW(s.workDateNorm)).length}</strong> open PPA shifts remaining to fill`;
 
       let html = '';
       list.forEach(emp => {
@@ -6668,7 +6684,7 @@
       if (status.isBlocked) {
         return { tier1: 0, tier2: 0, tier3: 0, total: 0 };
       }
-      const openShifts = state.shifts.filter(s => s.isOpen && !s.assignedEmployee && !isShiftBlackedOut(s) && s.workDateNorm === dt && isFillablePostDescription(s.postDesc, s.jobNumber));
+      const openShifts = state.shifts.filter(s => s.isOpen && !s.assignedEmployee && !isShiftBlackedOut(s) && s.workDateNorm === dt && isFillableShift(s));
       const dInfo = emp.daily[dt] || {};
       if (getDailyCellHardBlock(dInfo)) {
         return { tier1: 0, tier2: 0, tier3: 0, total: 0 };
@@ -6796,7 +6812,7 @@
         return;
       }
 
-      const openShifts = state.shifts.filter(s => s.isOpen && !s.assignedEmployee && !isShiftBlackedOut(s) && s.workDateNorm === dt && isFillablePostDescription(s.postDesc, s.jobNumber));
+      const openShifts = state.shifts.filter(s => s.isOpen && !s.assignedEmployee && !isShiftBlackedOut(s) && s.workDateNorm === dt && isFillableShift(s));
       const existingShifts = (state.empDayWorkingShifts && state.empDayWorkingShifts[emp.eid] && state.empDayWorkingShifts[emp.eid][dt]) || [];
       const dayExistingHours = existingShifts.reduce((acc, es) => acc + es.countedHours, 0.0);
 
@@ -7030,6 +7046,11 @@
         return;
       }
 
+      if (!isDateCoveredByWW(shift.workDateNorm)) {
+        alert(`Cannot assign shift: ${shift.workDateNorm} is not covered in the uploaded Working Weeks (WW) file.`);
+        return;
+      }
+
       const status = getEmployeeStatus(employee, shift.workDateNorm, shift.jobNumber);
       if (status.isBlocked) {
         alert(`Cannot assign shift: ${employee.name} is ${status.isBlackedOut ? 'blacked out' : 'disqualified'} (${status.reason}).`);
@@ -7193,7 +7214,7 @@
         return state.shifts.filter(s => {
           const isJob = jobCode === 'all' || String(s.jobNumber).trim() === jobCode;
           const isDay = state.shiftFirstSelectedDay === 'all' || s.workDateNorm === state.shiftFirstSelectedDay;
-          return isJob && isDay && s.isOpen && !s.assignedEmployee && !isShiftBlackedOut(s) && isFillablePostDescription(s.postDesc, s.jobNumber);
+          return isJob && isDay && s.isOpen && !s.assignedEmployee && !isShiftBlackedOut(s) && isFillableShift(s);
         }).length;
       };
 
@@ -7249,7 +7270,7 @@
         return state.shifts.filter(s => {
           const isDay = dayStr === 'all' || s.workDateNorm === dayStr;
           const isJob = state.shiftFirstJobFilter === 'all' || String(s.jobNumber).trim() === state.shiftFirstJobFilter;
-          return isDay && isJob && s.isOpen && !s.assignedEmployee && !isShiftBlackedOut(s) && isFillablePostDescription(s.postDesc, s.jobNumber);
+          return isDay && isJob && s.isOpen && !s.assignedEmployee && !isShiftBlackedOut(s) && isFillableShift(s);
         }).length;
       };
 
@@ -7501,11 +7522,11 @@
 
       targetDates.forEach(dt => {
         const meta = getDayMeta(dt);
-        let dayShifts = state.shifts.filter(s => s.workDateNorm === dt);
+        let dayShifts = state.shifts.filter(s => s.workDateNorm === dt && isDateCoveredByWW(s.workDateNorm));
 
         // Filter by Status
         if (state.shiftFirstStatusFilter === 'open') {
-          dayShifts = dayShifts.filter(s => s.isOpen && !s.assignedEmployee && isFillablePostDescription(s.postDesc, s.jobNumber));
+          dayShifts = dayShifts.filter(s => s.isOpen && !s.assignedEmployee && isFillableShift(s));
         } else if (state.shiftFirstStatusFilter === 'assigned') {
           dayShifts = dayShifts.filter(s => !s.isOpen || s.assignedEmployee);
         } else if (state.shiftFirstStatusFilter === 'blackout') {
@@ -7527,7 +7548,7 @@
         }
 
         totalVisibleShifts += dayShifts.length;
-        const openInDay = dayShifts.filter(s => s.isOpen && !s.assignedEmployee && !isShiftBlackedOut(s) && isFillablePostDescription(s.postDesc, s.jobNumber)).length;
+        const openInDay = dayShifts.filter(s => s.isOpen && !s.assignedEmployee && !isShiftBlackedOut(s) && isFillableShift(s)).length;
         const blackedOutInDay = dayShifts.filter(s => isShiftBlackedOut(s)).length;
         const totalHoursInDay = dayShifts.reduce((acc, s) => acc + s.countedHours, 0.0);
 
@@ -7599,7 +7620,7 @@
               const jobShifts = sortShifts(dayShifts.filter(s => String(s.jobNumber).trim() === jk), state.shiftFirstSort);
               if (jobShifts.length === 0) return;
 
-              const jobOpen = jobShifts.filter(s => s.isOpen && !s.assignedEmployee && !isShiftBlackedOut(s) && isFillablePostDescription(s.postDesc, s.jobNumber)).length;
+              const jobOpen = jobShifts.filter(s => s.isOpen && !s.assignedEmployee && !isShiftBlackedOut(s) && isFillableShift(s)).length;
               const jobHours = jobShifts.reduce((acc, s) => acc + s.countedHours, 0.0);
 
               let themeBorder = 'border-blue-200 bg-blue-50/20';
@@ -8499,7 +8520,7 @@
     }
 
     function runAutoFillSimulation() {
-      const openShifts = state.shifts.filter(s => s.isOpen && !s.assignedEmployee && !isShiftBlackedOut(s) && isFillablePostDescription(s.postDesc, s.jobNumber));
+      const openShifts = state.shifts.filter(s => s.isOpen && !s.assignedEmployee && !isShiftBlackedOut(s) && isFillableShift(s));
 
       const simWorkingShifts = {};
       const simWeeklyHours = {}; // eid -> wkKey -> hours
@@ -8783,8 +8804,8 @@
     }
 
     function renderSimProposalList() {
-      const openShifts = state.shifts.filter(s => s.isOpen && !s.assignedEmployee && !isShiftBlackedOut(s) && isFillablePostDescription(s.postDesc, s.jobNumber));
-      const blackedOutShiftCount = state.shifts.filter(s => s.isOpen && !s.assignedEmployee && isShiftBlackedOut(s) && isFillablePostDescription(s.postDesc, s.jobNumber)).length;
+      const openShifts = state.shifts.filter(s => s.isOpen && !s.assignedEmployee && !isShiftBlackedOut(s) && isFillableShift(s));
+      const blackedOutShiftCount = state.shifts.filter(s => s.isOpen && !s.assignedEmployee && isShiftBlackedOut(s) && isFillableShift(s)).length;
       const blackedOutEmpCount = Object.keys((state.blackouts && state.blackouts.employees) || {}).length;
       const proposed = state.simProposal || [];
       const regularCount = proposed.filter(p => !p.isOvertime).length;
@@ -9940,7 +9961,7 @@
 
     // --- KPI & AUDIT COUNTS UPDATE ---
     function updateKPISummaries() {
-      const openShifts = state.shifts.filter(s => s.isOpen && !s.assignedEmployee && !isShiftBlackedOut(s));
+      const openShifts = state.shifts.filter(s => s.isOpen && !s.assignedEmployee && !isShiftBlackedOut(s) && isDateCoveredByWW(s.workDateNorm));
       const openHours = openShifts.reduce((acc, s) => acc + s.countedHours, 0.0);
       const filledShifts = state.sessionAssignments;
       const filledHours = filledShifts.reduce((acc, sa) => acc + sa.countedHours, 0.0);
