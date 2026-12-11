@@ -1775,6 +1775,7 @@
           <div class="flex items-center gap-1.5 mr-1 font-sans">
             <span class="font-bold text-slate-700">Assignments:</span>
             <span id="winteamAssignedBadge" class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-mono font-bold text-[11px]">0</span>
+            <span id="wtAvailVerificationBadge" class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-900 border border-sky-300 font-bold text-[10.5px] hidden" title="Live verification against Working Weeks availability &amp; status guardrails"></span>
           </div>
 
           <!-- Filter Tabs -->
@@ -3399,6 +3400,19 @@
       return { start: sh, end: eh };
     }
 
+    function parseAvailabilityWindows(str) {
+      if (!str) return [];
+      const clean = String(str).trim();
+      if (!clean) return [];
+      const parts = clean.split(/[/,]+/);
+      const windows = [];
+      for (const part of parts) {
+        const w = parseTimeWindow(part);
+        if (w) windows.push(w);
+      }
+      return windows;
+    }
+
     function parseHiredWindows(hiredStr) {
       if (!hiredStr) return [];
       const clean = String(hiredStr).toLowerCase().trim();
@@ -3413,9 +3427,9 @@
         let matched = false;
         for (const [bName, bWins] of Object.entries(BLOCK_DEFS)) {
           if (p.startsWith(bName) || p === bName.replace(/\s+/g, '')) {
-            // Handle qualifiers like "Day 1 - 0700 Start", "Day 1 after 0600", "Day 1 until 0700"
-            const startQual = p.match(/(?:(\d{3,4})\s*start|(?:after|from)\s*(\d{3,4}))/i);
-            const endQual = p.match(/(?:until|before|end)\s*(\d{3,4})/i);
+            // Handle qualifiers like "Day 1 - 0700 Start", "Day 1 (07:00 start)", "Day 1 after 0600", "Day 1 until 0700"
+            const startQual = p.match(/(?:(\d{1,2}:?\d{2})\s*start|(?:after|from)\s*(\d{1,2}:?\d{2}))/i);
+            const endQual = p.match(/(?:until|before|end)\s*(\d{1,2}:?\d{2})/i);
             const startClamp = startQual ? timeStringToHours(startQual[1] || startQual[2]) : null;
             const endClamp = endQual ? timeStringToHours(endQual[1]) : null;
             for (const bw of bWins) {
@@ -3518,44 +3532,48 @@
         };
       }
 
-      const p1W = parseTimeWindow(p1Val);
-      if (p1W && isTimeInWindow(inT, p1W)) {
-        const winText = `${formatHoursToHHMM(p1W.start)}–${formatHoursToHHMM(p1W.end)}`;
-        return {
-          isAvailable: true,
-          blockReason: null,
-          matchedTier: '1st Choice',
-          tierNum: 1,
-          sourceField: 'Preferred 1st Choice',
-          exactCellQuote: p1Val,
-          parsedWindowText: winText,
-          shiftStartText,
-          wwFileName,
-          wwRowNum,
-          wwDateHeader,
-          allDayCells,
-          summaryLine: `Matched Preferred 1st Choice: "${p1Val}" (${shiftStartText} ∈ ${winText})`
-        };
+      const p1Ws = parseAvailabilityWindows(p1Val);
+      for (const p1W of p1Ws) {
+        if (isTimeInWindow(inT, p1W)) {
+          const winText = `${formatHoursToHHMM(p1W.start)}–${formatHoursToHHMM(p1W.end)}`;
+          return {
+            isAvailable: true,
+            blockReason: null,
+            matchedTier: '1st Choice',
+            tierNum: 1,
+            sourceField: 'Preferred 1st Choice',
+            exactCellQuote: p1Val,
+            parsedWindowText: winText,
+            shiftStartText,
+            wwFileName,
+            wwRowNum,
+            wwDateHeader,
+            allDayCells,
+            summaryLine: `Matched Preferred 1st Choice: "${p1Val}" (${shiftStartText} ∈ ${winText})`
+          };
+        }
       }
 
-      const p2W = parseTimeWindow(p2Val);
-      if (p2W && isTimeInWindow(inT, p2W)) {
-        const winText = `${formatHoursToHHMM(p2W.start)}–${formatHoursToHHMM(p2W.end)}`;
-        return {
-          isAvailable: true,
-          blockReason: null,
-          matchedTier: '2nd Choice',
-          tierNum: 2,
-          sourceField: 'Preferred 2nd Choice',
-          exactCellQuote: p2Val,
-          parsedWindowText: winText,
-          shiftStartText,
-          wwFileName,
-          wwRowNum,
-          wwDateHeader,
-          allDayCells,
-          summaryLine: `Matched Preferred 2nd Choice: "${p2Val}" (${shiftStartText} ∈ ${winText})`
-        };
+      const p2Ws = parseAvailabilityWindows(p2Val);
+      for (const p2W of p2Ws) {
+        if (isTimeInWindow(inT, p2W)) {
+          const winText = `${formatHoursToHHMM(p2W.start)}–${formatHoursToHHMM(p2W.end)}`;
+          return {
+            isAvailable: true,
+            blockReason: null,
+            matchedTier: '2nd Choice',
+            tierNum: 2,
+            sourceField: 'Preferred 2nd Choice',
+            exactCellQuote: p2Val,
+            parsedWindowText: winText,
+            shiftStartText,
+            wwFileName,
+            wwRowNum,
+            wwDateHeader,
+            allDayCells,
+            summaryLine: `Matched Preferred 2nd Choice: "${p2Val}" (${shiftStartText} ∈ ${winText})`
+          };
+        }
       }
 
       const hWs = parseHiredWindows(hiredVal);
@@ -4220,6 +4238,10 @@
       if (/\bremov(?:ed|e|ing)?\b[-_\s]+(?:from|off)\b[-_\s]+(?:the\b[-_\s]+)?(?:wt\b[-_\s]+|winteam\b[-_\s]+|master\b[-_\s]+)?sched(?:ule|uling|uled)?\b/i.test(s)) {
         return 'Removed from Schedule';
       }
+      // 12. No hours / Do not schedule / DNS
+      if (/\bno\s+hours\b|\bdo\s+not\s+schedule\b|\bdns\b/i.test(s)) {
+        return 'No Hours / Do Not Schedule';
+      }
 
       return null;
     }
@@ -4246,19 +4268,24 @@
         const targetDate = normDate(dateStr);
         const year = state.dates[0].split('/')[2] || '2026';
 
-        // Check for date-specific TOR (supports ranges like 11/13-11/15 and lists like 11.12 & 11.13)
-        const torRegex = /(?:tor|time[-_\s]?off[-_\s]?request|t\.o\.r\.)\s*[:\s-]?\s*(\d{1,2}[./]\d{1,2})(?:\s*(?:-|–|—|to)\s*(\d{1,2}[./]\d{1,2}))?(?:\s*(?:&|,|and)\s*(\d{1,2}[./]\d{1,2}))?/gi;
-        let torM;
-        while ((torM = torRegex.exec(fullNotes)) !== null) {
-          const startStr = torM[1].replace('.', '/');
-          const endStr = torM[2] ? torM[2].replace('.', '/') : null;
-          if (isDateInTorRange(targetDate, startStr, endStr, year)) {
-            return { isBlocked: true, reason: `TOR on ${torM[1]}${torM[2] ? ' - ' + torM[2] : ''}` };
-          }
-          if (torM[3]) {
-            const extraStr = torM[3].replace('.', '/');
-            if (isDateInTorRange(targetDate, extraStr, null, year)) {
-              return { isBlocked: true, reason: `TOR on ${torM[3]}` };
+        // Check for date-specific TOR (supports any number of ranges and lists like "TOR 11/12, 11/13 & 11/15-11/17/26")
+        const torSectionRegex = /(?:tor|time[-_\s]?off[-_\s]?request|t\.o\.r\.)\s*[:\s-]*([^\n;]+)/gi;
+        const datePairRegex = /(\d{1,2}[./]\d{1,2}(?:[./]\d{2,4})?)(?:\s*(?:-|–|—|to)\s*(\d{1,2}[./]\d{1,2}(?:[./]\d{2,4})?))?/g;
+        const normalizeTorToken = (tok) => {
+          const parts = tok.replace(/\./g, '/').split('/');
+          if (parts.length === 3 && parts[2].length === 2) parts[2] = '20' + parts[2];
+          return parts.join('/');
+        };
+        let torSec;
+        while ((torSec = torSectionRegex.exec(fullNotes)) !== null) {
+          const tail = torSec[1];
+          datePairRegex.lastIndex = 0;
+          let dp;
+          while ((dp = datePairRegex.exec(tail)) !== null) {
+            const startStr = normalizeTorToken(dp[1]);
+            const endStr = dp[2] ? normalizeTorToken(dp[2]) : null;
+            if (isDateInTorRange(targetDate, startStr, endStr, year)) {
+              return { isBlocked: true, reason: `TOR on ${dp[1]}${dp[2] ? ' - ' + dp[2] : ''}` };
             }
           }
         }
@@ -7820,6 +7847,22 @@
                   <span class="text-amber-800 font-black shrink-0">${svgIcon('note', 'w-3 h-3')} WW Notes:</span>
                   <span>${escapeHtml(assignedEmp.notes || 'None')}</span>
                 </div>
+                ${(() => {
+                  const p = shift.availabilityProof || evaluateEmployeeAvailabilityForShift(assignedEmp, shift);
+                  if (!p) return '';
+                  if (!p.isAvailable) {
+                    return `<div class="mt-1 text-[10.5px] bg-rose-100 text-rose-900 border border-rose-300 px-2.5 py-1 rounded-md font-semibold">⚠ Unverified: ${escapeHtml(p.blockReason)}</div>`;
+                  }
+                  return `
+                    <div class="mt-1 text-[10.5px] bg-sky-50 text-sky-950 border border-sky-200 px-2.5 py-1 rounded-md flex items-center gap-1.5 flex-wrap">
+                      <span class="font-bold text-sky-800">${escapeHtml(p.sourceField)}:</span>
+                      <code class="px-1 rounded bg-white border border-sky-200 font-mono font-bold">"${escapeHtml(p.exactCellQuote)}"</code>
+                      <span class="font-mono text-slate-600">(${escapeHtml(p.shiftStartText)} &isin; ${escapeHtml(p.parsedWindowText)})</span>
+                      <span class="text-slate-400">&bull;</span>
+                      <span class="text-slate-500">${escapeHtml((p.wwFileName || 'WW CSV').replace(/^Permanent Preferred Availability\(\s*Working Weeks\)\s*-\s*/i, ''))}${p.wwRowNum ? ` R${p.wwRowNum}` : ''}</span>
+                    </div>
+                  `;
+                })()}
               </div>
             </div>
             <div class="flex items-center gap-2">
@@ -9161,6 +9204,8 @@
       let otCount = 0;
       let regCount = 0;
       let doneCount = 0;
+      let verifiedAvailCount = 0;
+      let unverifiedAvailCount = 0;
       const jobCounts = {};
 
       const auditedList = state.sessionAssignments.map((sa, idx) => {
@@ -9169,6 +9214,12 @@
         else regCount++;
         if (sa.doneInWinTeam) doneCount++;
 
+        const emp = (state.employees || []).find(e => e.eid === sa.eid);
+        const liveProof = getAssignmentAvailabilityProof(sa);
+        const liveStatus = emp ? getEmployeeStatus(emp, sa.workDateNorm, sa.jobNumber) : { isBlocked: false };
+        if (liveProof && liveProof.isAvailable && !liveStatus.isBlocked) verifiedAvailCount++;
+        else unverifiedAvailCount++;
+
         const jn = String(sa.jobNumber || '').trim();
         if (jn) {
           jobCounts[jn] = (jobCounts[jn] || 0) + 1;
@@ -9176,6 +9227,19 @@
 
         return { sa, audit, originalIdx: idx };
       });
+
+      const wtAvailBadge = document.getElementById('wtAvailVerificationBadge');
+      if (wtAvailBadge) {
+        if (totalCount === 0) {
+          wtAvailBadge.classList.add('hidden');
+        } else if (unverifiedAvailCount === 0) {
+          wtAvailBadge.className = 'px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 font-bold text-[10.5px]';
+          wtAvailBadge.textContent = `✓ ${verifiedAvailCount}/${totalCount} WW Verified`;
+        } else {
+          wtAvailBadge.className = 'px-2 py-0.5 rounded-full bg-rose-100 text-rose-900 border border-rose-300 font-bold text-[10.5px] animate-pulse';
+          wtAvailBadge.textContent = `⚠ ${unverifiedAvailCount} Unverified / Blocked`;
+        }
+      }
 
       // Update toolbar count badges
       const badgeAll = document.getElementById('wtCountAll');
